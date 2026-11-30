@@ -29,7 +29,7 @@ Timings: 7:30 start, 85 min matches (Day 3: 80 min), 15 min between rounds, 30 m
 Points table tab: paste the CricHeroes order for a group to make the next round follow CricHeroes exactly (valid until the next result is entered).
 
 ## Ground-change policy (engine)
-Ladder pairings are untouched. Ground choice minimises total changes (limit setting, default 12), always keeps a 30 minute buffer, finishes by 18:00, and when a cross-ground match forces one team to travel it prefers the lower-ranked team (the higher-ranked or winning side stays).
+Ladder pairings are untouched. Hybrid ground method (30 Nov 2026): top half of the table plays at FISAT, bottom half at Boundary; the Boundary winner and FISAT loser swap after Round 1; the pair containing a traveller plays the second slot so no 30 minute time is lost; Day 3 alternates Group A and Group B on each ground; Day 4 opens with A 7 v 8 and B 7 v 8; QF1 A3 v B2, QF2 B1 v A4, QF3 A1 v B4, QF4 A2 v B3 (QF1+QF3 on one ground, QF2+QF4 on the other, by lot); SF1 QF1 v QF3, SF2 QF2 v QF4; 45 minute break before the semi-finals and before the Final; slots are 95 min (Day 3: 90 min) so a back-to-back team gets at least 10 minutes.
 
 The 30 minute buffer is added only when a team actually travels (the next round is generated after results, so travel is known then). The Grand Final is always at the first ground (FISAT); the 45 minute break after the semi-finals covers any finalist travelling.
 

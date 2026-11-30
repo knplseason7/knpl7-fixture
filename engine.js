@@ -24,7 +24,7 @@
   E.defaultSettings = function () {
     return {
       season: '7', overs: 10,
-      startTime: '07:30', matchMins: 85, matchMinsDay: { 1: 85, 2: 85, 3: 80, 4: 85 }, maxChanges: 12, gapMins: 15, travelMins: 30, finalBreakMins: 45, lastLight: '18:00',
+      startTime: '07:30', matchMins: 85, matchMinsDay: { 1: 85, 2: 85, 3: 80, 4: 85 }, slotMinsDay: { 1: 95, 2: 95, 3: 90, 4: 95 }, sfExtraMins: 35, maxChanges: 12, gapMins: 15, travelMins: 30, finalBreakMins: 45, lastLight: '18:00',
       dates: { 1: '2027-02-11', 2: '2027-02-12', 3: '2027-02-13', 4: '2027-02-14' },
       grounds: ['FISAT', 'Boundary Grounds'],
       caps: { 1: [6, 6], 2: [6, 6], 3: [7, 7], 4: [5, 4] },
@@ -130,7 +130,7 @@
   /* ---------- fixed fixture grid (same layout as the committee's Excel sheet) ----------
      47 numbered matches, each with a fixed day, time and ground. Teams are filled in round by round.
      Odd numbers are FISAT, even numbers are Boundary; two matches share every time slot. */
-  E.slotMins = st => st.settings.slotMins || 90;
+  E.slotMins = (st, day) => (day && st.settings.slotMinsDay && st.settings.slotMinsDay[day]) || st.settings.slotMins || 90;
   E.STAGE_POS = {
     'A-R1': [[1, 0], [1, 1]], 'A-R2': [[1, 2], [1, 3]], 'A-R3': [[1, 4], [1, 5]],
     'B-R1': [[2, 0], [2, 1]], 'B-R2': [[2, 2], [2, 3]], 'B-R3': [[2, 4], [2, 5]],
@@ -139,11 +139,20 @@
   };
   E.STAGE_NAME = { 'A-R1': 'Round 1', 'A-R2': 'Round 2', 'A-R3': 'Round 3', 'B-R1': 'Round 1', 'B-R2': 'Round 2', 'B-R3': 'Round 3', R4: 'Round 4', R5: 'Round 5', QF: 'Quarter-final', SF: 'Semi-final', F: 'FINAL' };
   const dayBase = st => { const b = {}; let t = 0; for (let d = 1; d <= 4; d++) { b[d] = t; t += st.settings.caps[d][0] + st.settings.caps[d][1]; } return b; };
-  E.slotStart = (st, day, slot) => (day === 4 && slot === 4) ? 4 * E.slotMins(st) + st.settings.finalBreakMins : slot * E.slotMins(st);
+  /* Day 4: the semifinals start sfExtraMins later, because one semifinalist (SF2) must change ground right after a quarterfinal */
+  E.slotStart = (st, day, slot) => { const x = day === 4 ? (st.settings.sfExtraMins || 0) : 0;
+    return (day === 4 && slot === 4) ? 3 * E.slotMins(st, 4) + x + E.dur(st, 4) + st.settings.finalBreakMins : slot * E.slotMins(st, day) + (day === 4 && slot === 3 ? x : 0); };
   E.matchNo = (st, d, s, g) => dayBase(st)[d] + s * 2 + g + 1;
+  /* Day 3 (both groups play): which group owns each slot. 'S' = grounds start with different groups (FISAT: A,B,A,B,A,B,A; Boundary: B,A,B,A,B,A,B),
+     'T' = both grounds start with A in Round 4 and Boundary flips in Round 5. */
+  E.D3PAT = 'S';
+  E.d3grp = (s, g) => E.D3PAT === 'U' ? (s % 2 === 0 ? 'A' : 'B') : (E.D3PAT === 'T' && s < 4) ? (s % 2 === 0 ? 'A' : 'B') : ((s % 2 === 0) === (g === 0) ? 'A' : 'B');
   E.positions = function (st, id) {
     const out = [];
-    (E.STAGE_POS[id] || []).forEach(([d, s]) => [0, 1].forEach(g => { if (id === 'F' && g === 1) return; out.push({ day: d, slot: s, ground: g, no: E.matchNo(st, d, s, g), start: E.slotStart(st, d, s) }); }));
+    (E.STAGE_POS[id] || []).forEach(([d, s]) => [0, 1].forEach(g => { if (id === 'F' && g === 1) return;
+      const o = { day: d, slot: s, ground: g, no: E.matchNo(st, d, s, g), start: E.slotStart(st, d, s) };
+      if (E.MODE === 'hybrid' && d === 3) o.grp = E.d3grp(s, g);   // Day 3: Group A and Group B matches alternate on each ground
+      out.push(o); }));
     return out;
   };
   /* every row of the fixture, filled or blank */
@@ -180,7 +189,7 @@
     let sw = 0, viol = 0, b2b = 0, delayed = 0, late = 0, pen = 0;
     ord.forEach(({ p, pos }) => {
       const dur = E.dur(st, pos.day), gk = pos.day + '|' + pos.ground; let s = Math.max(pos.start, gfree[gk] || 0);
-      [p[0], p[1]].forEach(t => { const l = last[t + '|' + pos.day]; if (l) s = Math.max(s, l.g !== pos.ground ? l.end + tr : l.end); });
+      [p[0], p[1]].forEach(t => { const l = last[t + '|' + pos.day]; if (l) s = Math.max(s, l.g !== pos.ground ? (ctx.early ? l.end : Math.max(l.end, p.depEnd != null ? p.depEnd : ((ctx.prevEnd && ctx.prevEnd[pos.day]) || 0))) + tr : l.end); });
       [p[0], p[1]].forEach(t => {
         const k = t + '|' + pos.day, l = last[k];
         if (l) {
@@ -206,6 +215,9 @@
       if (i === n) { out.push(layout(st, cur.slice(), ctx)); return; }
       for (let j = 0; j < pos.length; j++) {
         if (used[j]) continue; const p = pairs[i]; if (p.onlyDay && p.onlyDay !== pos[j].day) continue;
+        if (p.onlySlot != null && p.onlySlot !== pos[j].slot) continue;
+        if (p.needGround != null && p.needGround !== pos[j].ground) continue;
+        if (pos[j].grp && p.group && pos[j].grp !== p.group) continue;
         used[j] = true; cur.push({ p, pos: pos[j] }); rec(i + 1); cur.pop(); used[j] = false;
       }
     })(0);
@@ -274,8 +286,29 @@
     return made;
   }
   /* pairs: [a,b] arrays carrying group/kind/label/round/stage (and optional onlyDay) */
+  /* Comparison mode (committee query): 'cluster' keeps the upper half (1v2, 3v4) on one ground and the lower half (5v6, 7v8)
+     on the other in Rounds 2 and 3 ("winners wait together, losers wait together"). E.CLUSTER_FLEX lets it pick which ground
+     gets the upper half; otherwise the upper half is always on ground 0 (FISAT). Default mode is the normal optimiser. */
+  E.MODE = 'hybrid'; E.CLUSTER_FLEX = true; E.CLUSTER_RE = /^[AB]-R[23]$/;
+  /* Realistic information time: a round's pairs are known only when the previous round is complete, so a team that must change ground
+     cannot start travelling before that moment (E.REALINFO). With E.EARLY the cluster rule is known from a team's own Round 1 result. */
+  E.REALINFO = true; E.EARLY = true;
+  E.lotPick = arr => arr[Math.floor(Math.random() * arr.length)];   /* QF grounds are decided by lot */
   E.scheduleBatch = function (st, id, pairs) {
-    const ctx = context(st), cands = allAssign(st, id, pairs, ctx), best = choose(st, id, cands);
+    const ctx = context(st); const sd0 = E.STAGES.find(x => x.id === id);
+    ctx.prevEnd = {}; ctx.early = (E.MODE === 'cluster' || E.MODE === 'hybrid') && E.EARLY && /^[AB]-R2$/.test(id);
+    if (E.REALINFO) (sd0.needs || []).forEach(n => st.matches.filter(m => m.stage === n).forEach(m => { ctx.prevEnd[m.day] = Math.max(ctx.prevEnd[m.day] || 0, m.actualEnd || m.end); }));
+    let cands = allAssign(st, id, pairs, ctx);
+    if (E.MODE === 'cluster' && E.CLUSTER_RE.test(id) && pairs.length === 4) {
+      const ok = cands.filter(r => {
+        const g = [0, 0]; const gr = [[], []];
+        r.laid.forEach(l => gr[pairs.indexOf(l.p) < 2 ? 0 : 1].push(l.pos.ground));
+        if (gr[0].some(x => x !== gr[0][0]) || gr[1].some(x => x !== gr[1][0]) || gr[0][0] === gr[1][0]) return false;
+        return E.CLUSTER_FLEX || gr[0][0] === 0;
+      });
+      if (ok.length) cands = ok;
+    }
+    const best = choose(st, id, cands);
     return place(st, id, best.laid);
   };
 
@@ -285,35 +318,47 @@
     const sd = E.STAGES.find(s => s.id === id);
     const mk = (a, b, group, kind, label, round, stage) => { const p = [a, b]; Object.assign(p, { group, kind, label, round, stage }); return p; };
     let created = [], notes = [];
+    /* hybrid ground rule: top half of the table (and Round 1 lot pairs 1-2) at FISAT, bottom half (lot pairs 3-4) at Boundary */
+    const hy = E.MODE === 'hybrid', half = (arr, per) => { if (hy) arr.forEach((p, i) => { p.needGround = (i % per) < per / 2 ? 0 : 1; }); return arr; };
     if (['A-R1', 'B-R1'].includes(id)) {
-      const g = sd.group, pairs = st.lot[g].map(p => mk(p[0], p[1], g, 'league', 'Round 1 · RSM match', 1, id));
+      const g = sd.group, pairs = half(st.lot[g].map(p => mk(p[0], p[1], g, 'league', 'Round 1 · RSM match', 1, id)), 4);
       created = E.scheduleBatch(st, id, pairs); notes.push('Round 1 pairs are from the lot draw');
     } else if (/^[AB]-R[23]$/.test(id)) {
       const g = sd.group, r = E.pairGroup(st, g); notes = r.notes;
-      created = E.scheduleBatch(st, id, r.pairs.map(p => mk(p[0], p[1], g, 'league', 'Round ' + sd.round, sd.round, id)));
+      created = E.scheduleBatch(st, id, half(r.pairs.map(p => mk(p[0], p[1], g, 'league', 'Round ' + sd.round, sd.round, id)), 4));
     } else if (id === 'R4') {
       const all = [];
       ['A', 'B'].forEach(g => { const r = E.pairGroup(st, g); notes.push(...r.notes.map(n => `Group ${g} ${n}`)); r.pairs.forEach(p => all.push(mk(p[0], p[1], g, 'league', 'Round 4', 4, id))); });
-      created = E.scheduleBatch(st, id, all);
+      created = E.scheduleBatch(st, id, half(all, 4));
     } else if (id === 'R5') {
       const day3 = [];
       ['A', 'B'].forEach(g => {
         const tb = E.standings(st, g).map(r => r.id), r = E.pairGroup(st, g); notes.push(...r.notes.map(n => `Group ${g} ${n}`));
         const e8 = tb[7];
-        r.pairs.forEach(p => { const m = mk(p[0], p[1], g, 'league', 'Round 5', 5, id); if (p.includes(e8)) { m.label = 'Round 5 · Sunday morning'; m.onlyDay = 4; day3.push(m); } else { m.onlyDay = 3; day3.push(m); } });
+        r.pairs.forEach((p, pi) => { const m = mk(p[0], p[1], g, 'league', 'Round 5', 5, id); if (E.D4B ? (g === 'B' && pi >= 2) : p.includes(e8)) { m.label = 'Round 5 · Sunday morning'; m.onlyDay = 4; day3.push(m); } else { m.onlyDay = 3; day3.push(m); } });
       });
       created = E.scheduleBatch(st, id, day3);
       notes.push('The match with each group\'s 8th-placed team is played on Sunday morning');
     } else if (id === 'QF') {
       const A = E.standings(st, 'A').map(r => r.id), B = E.standings(st, 'B').map(r => r.id);
-      const q = [['QF1', A[0], B[3]], ['QF2', A[1], B[2]], ['QF3', B[0], A[3]], ['QF4', B[1], A[2]]];
-      created = E.scheduleBatch(st, id, q.map(x => mk(x[1], x[2], 'K', 'QF', x[0], null, id)));
-      created.forEach(m => m.qf = m.label); notes.push('QF1 A1 v B4 · QF2 A2 v B3 · QF3 B1 v A4 · QF4 B2 v A3');
+      const q = [['QF1', A[2], B[1], 1, 0], ['QF2', B[0], A[3], 1, 1], ['QF3', A[0], B[3], 2, 0], ['QF4', A[1], B[2], 2, 1]];   // [label, team, team, slot, side]
+      const pr = q.map(x => { const p = mk(x[1], x[2], 'K', 'QF', x[0], null, id); if (hy) { p.onlyDay = 4; p.onlySlot = x[3]; p.side = x[4]; } return p; });
+      if (hy) {   // the lot decides which ground hosts QF1+QF3 (QF2+QF4 are on the other ground); redrawn if it would make a team travel straight from the Sunday morning match
+        const order = E.lotPick([[0, 1], [1, 0]]), setc = c => pr.forEach(p => { p.needGround = p.side ? 1 - c : c; });
+        let use = order[0];
+        for (const c of order) { setc(c); const t = E.scheduleBatch(Object.assign({}, st, { matches: st.matches.slice() }), id, pr); if (t.every(m => m.delay <= 0)) { use = c; break; } }
+        setc(use);
+      }
+      created = E.scheduleBatch(st, id, pr);
+      created.forEach(m => m.qf = m.label);
+      notes.push('QF1 A3 v B2 and QF3 A1 v B4 are on one ground, QF2 B1 v A4 and QF4 A2 v B3 on the other; the lot decides which ground is which. Semi-final 1 is at the QF1/QF3 ground, semi-final 2 at the QF2/QF4 ground');
     } else if (id === 'SF') {
       const w = n => st.matches.find(m => m.stage === 'QF' && m.label === n).result.winner;
-      const q = [['SF1', w('QF1'), w('QF4')], ['SF2', w('QF2'), w('QF3')]];
-      created = E.scheduleBatch(st, id, q.map(x => mk(x[1], x[2], 'K', 'SF', x[0], null, id)));
-      notes.push('SF1: QF1 v QF4 winners · SF2: QF2 v QF3 winners');
+      const q = [['SF1', w('QF1'), w('QF3')], ['SF2', w('QF2'), w('QF4')]];
+      const qe = n => { const m = st.matches.find(x => x.stage === 'QF' && x.label === n); return m.actualEnd || m.end; };
+      const qg = n => st.matches.find(x => x.stage === 'QF' && x.label === n).ground;
+      created = E.scheduleBatch(st, id, q.map((x, i) => { const p = mk(x[1], x[2], 'K', 'SF', x[0], null, id); if (hy) p.needGround = qg(i ? 'QF2' : 'QF1'); if (E.REALINFO) p.depEnd = Math.max(qe(i ? 'QF2' : 'QF1'), qe(i ? 'QF4' : 'QF3')); return p; }));
+      notes.push('SF1: QF1 v QF3 winners · SF2: QF2 v QF4 winners');
     } else if (id === 'F') {
       const w = n => st.matches.find(m => m.stage === 'SF' && m.label === n).result.winner;
       created = E.scheduleBatch(st, id, [mk(w('SF1'), w('SF2'), 'K', 'Final', 'Grand Final', null, id)]);
