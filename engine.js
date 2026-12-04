@@ -22,8 +22,8 @@
   ].map(t => ({ id: t[0], name: t[1], owner: t[2], c1: t[3], c2: t[4], logo: '', code: '' }));
 
   /* ---------- balanced group draw ----------
-     Strength = 70% drafted core (owner + 2 drafted players, summed Skill Rating: they stay with the team for 3 seasons)
-              + 30% past KNPL record (KNPL-4, 5, 6: league, super league and knockouts from CricHeroes; a tie = half a win).
+     Strength = 40% drafted core (owner + 2 drafted players, summed Skill Rating: they stay with the team for 3 seasons)
+              + 60% past KNPL record (KNPL-4, 5, 6: league, super league and knockouts from CricHeroes; a tie = half a win).
      New franchises (no past KNPL record) count as 50%. Teams are ranked into 4 pots of 4; each group gets 2 teams from every pot,
      and any split whose group averages differ by more than BAL_TOL points is not allowed. Within those rules every pick is random. */
   E.STRENGTH = {   // id: [core Skill Rating, past wins, losses, ties]
@@ -31,7 +31,7 @@
     KOK: [169], VOV: [152, 14, 5, 0], AYW: [143, 14, 5, 1], DOC: [165, 5, 11, 1], PAP: [153], VAV: [168, 3, 9, 0],
     SON: [150], MIM: [151, 6, 10, 0], JOJ: [136, 5, 9, 0], KUY: [106, 12, 7, 0]
   };
-  E.W_CORE = 0.7; E.W_PAST = 0.3; E.BAL_TOL = 1.0;
+  E.W_CORE = 0.4; E.W_PAST = 0.6; E.BAL_TOL = 1.0;
   E.winPct = id => { const x = E.STRENGTH[id]; if (!x || x.length < 4) return null; const n = x[1] + x[2] + x[3]; return n ? 100 * (x[1] + x[3] / 2) / n : null; };
   E.strengthIndex = function (ids) {
     const sr = ids.map(i => (E.STRENGTH[i] || [150])[0]), wp = ids.map(i => { const w = E.winPct(i); return w == null ? 50 : w; });
