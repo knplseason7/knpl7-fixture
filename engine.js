@@ -21,6 +21,78 @@
     ['VOV', 'Varahas Of Vijayanagara', 'Umesh Krishna', '#2E8B57', '#E8731A']
   ].map(t => ({ id: t[0], name: t[1], owner: t[2], c1: t[3], c2: t[4], logo: '', code: '' }));
 
+  /* ---------- balanced group draw ----------
+     Strength = 70% drafted core (owner + 2 drafted players, summed Skill Rating: they stay with the team for 3 seasons)
+              + 30% past KNPL record (KNPL-4, 5, 6: league, super league and knockouts from CricHeroes; a tie = half a win).
+     New franchises (no past KNPL record) count as 50%. Teams are ranked into 4 pots of 4; each group gets 2 teams from every pot,
+     and any split whose group averages differ by more than BAL_TOL points is not allowed. Within those rules every pick is random. */
+  E.STRENGTH = {   // id: [core Skill Rating, past wins, losses, ties]
+    KOP: [180, 14, 5, 0], KAA: [191, 10, 8, 0], KOD: [187, 5, 7, 0], GOK: [183, 6, 9, 0], MMV: [175, 8, 8, 0], GAG: [177, 8, 10, 0],
+    KOK: [169], VOV: [152, 14, 5, 0], AYW: [143, 14, 5, 1], DOC: [165, 5, 11, 1], PAP: [153], VAV: [168, 3, 9, 0],
+    SON: [150], MIM: [151, 6, 10, 0], JOJ: [136, 5, 9, 0], KUY: [106, 12, 7, 0]
+  };
+  E.W_CORE = 0.7; E.W_PAST = 0.3; E.BAL_TOL = 1.0;
+  E.winPct = id => { const x = E.STRENGTH[id]; if (!x || x.length < 4) return null; const n = x[1] + x[2] + x[3]; return n ? 100 * (x[1] + x[3] / 2) / n : null; };
+  E.strengthIndex = function (ids) {
+    const sr = ids.map(i => (E.STRENGTH[i] || [150])[0]), wp = ids.map(i => { const w = E.winPct(i); return w == null ? 50 : w; });
+    const ms = a => { const m = a.reduce((x, y) => x + y, 0) / a.length, sd = Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length) || 1; return [m, sd]; };
+    const [m1, s1] = ms(sr), [m2, s2] = ms(wp), o = {};
+    ids.forEach((id, i) => o[id] = 50 + 10 * (E.W_CORE * (sr[i] - m1) / s1 + E.W_PAST * (wp[i] - m2) / s2));
+    return o;
+  };
+  E.pots = function (st) {
+    const ids = st.teams.map(t => t.id), ix = E.strengthIndex(ids);
+    const o = ids.slice().sort((a, b) => ix[b] - ix[a] || a.localeCompare(b));
+    return [0, 4, 8, 12].map(i => o.slice(i, i + 4));
+  };
+  /* every allowed Group A (as a Set); Group B is the rest */
+  E.validSplits = function (st) {
+    const ids = st.teams.map(t => t.id), key = ids.join(',');
+    if (E._splits && E._splits.key === key) return E._splits.list;
+    const ix = E.strengthIndex(ids), pots = E.pots(st), pairs = p => [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].map(([a, b]) => [p[a], p[b]]);
+    const list = [], tot = ids.reduce((a, i) => a + ix[i], 0);
+    (function rec(k, acc) {
+      if (k === 4) { const sa = acc.reduce((a, i) => a + ix[i], 0); if (Math.abs(2 * sa - tot) / 8 <= E.BAL_TOL) list.push(new Set(acc)); return; }
+      pairs(pots[k]).forEach(pr => rec(k + 1, acc.concat(pr)));
+    })(0, []);
+    E._splits = { key, list }; return list;
+  };
+  /* which group a team may go to, given the teams already placed (random, weighted by how many allowed splits remain) */
+  E.pickGroupFor = function (st, id, rand) {
+    const A = st.groups.A.filter(Boolean), B = st.groups.B.filter(Boolean);
+    const ok = E.validSplits(st).filter(sp => A.every(t => sp.has(t)) && B.every(t => !sp.has(t)));
+    const nA = ok.filter(sp => sp.has(id)).length, nB = ok.length - nA;
+    if (!ok.length) return A.length < 8 ? 'A' : 'B';
+    return (rand || Math.random)() * (nA + nB) < nA ? 'A' : 'B';
+  };
+  /* place one drawn team: group by the balance rule, then a random free number (1-8) in that group */
+  E.placeTeam = function (st, id, rand) {
+    rand = rand || Math.random;
+    if (!st.draw.pos) st.draw.pos = { A: new Array(8).fill(null), B: new Array(8).fill(null) };
+    const g = E.pickGroupFor(st, id, rand), free = [];
+    st.draw.pos[g].forEach((x, i) => { if (!x) free.push(i); });
+    const slot = free[Math.floor(rand() * free.length)];
+    st.draw.pos[g][slot] = id; st.groups[g].push(id);
+    st.draw.log.push({ t: Date.now(), team: id, group: g, no: slot + 1 });
+    if (st.groups.A.length + st.groups.B.length === 16) { st.groups.A = st.draw.pos.A.slice(); st.groups.B = st.draw.pos.B.slice(); st.draw.groupsDone = true; }
+    return { group: g, no: slot + 1 };
+  };
+  /* whole draw at once (practice "finish quickly", simulations) */
+  E.balancedDraw = function (st, rand) {
+    rand = rand || Math.random;
+    st.groups = { A: [], B: [] }; st.draw = { groupsDone: false, log: [], pos: { A: new Array(8).fill(null), B: new Array(8).fill(null) } };
+    const ids = st.teams.map(t => t.id);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    ids.forEach(id => E.placeTeam(st, id, rand));
+    return st;
+  };
+  E.groupBalance = function (st) {
+    const ids = st.teams.map(t => t.id), ix = E.strengthIndex(ids), o = {};
+    ['A', 'B'].forEach(g => { const m = st.groups[g].filter(Boolean); o[g] = { n: m.length, idx: m.length ? m.reduce((a, i) => a + ix[i], 0) / m.length : 0,
+      core: m.length ? m.reduce((a, i) => a + (E.STRENGTH[i] || [150])[0], 0) / m.length : 0, newT: m.filter(i => E.winPct(i) == null).length }; });
+    return o;
+  };
+
   E.defaultSettings = function () {
     return {
       season: '7', overs: 10,
@@ -36,7 +108,7 @@
       v: 1, frozen: false, started: false, sponsorsFinal: false, settings: E.defaultSettings(),
       teams: JSON.parse(JSON.stringify(E.TEAMS)),
       draw: { groupsDone: false, log: [] }, groups: { A: [], B: [] },
-      lot: { A: null, B: null }, matches: [], stages: {}, notes: {},
+      lot: { A: null, B: null, d3: null }, matches: [], stages: {}, notes: {},
       sponsorRoles: {}, matchSponsors: {}, downloads: []
     };
   };
@@ -123,6 +195,7 @@
     if (st.stages[id]) return { ok: false, reason: 'Already generated' };
     if (!st.draw.groupsDone) return { ok: false, reason: 'Run the group draw first' };
     if (sd.round === 1 && !(st.lot[sd.group])) return { ok: false, reason: `Run the Round 1 lot draw for Group ${sd.group}` };
+    if (id === 'R4' && E.D3SPLIT && !(st.lot && st.lot.d3)) return { ok: false, reason: 'Run the Day 3 ground lot' };
     for (const n of (sd.needs || [])) if (!E.stageDone(st, n)) { const nl = E.STAGES.find(s => s.id === n).label; return { ok: false, reason: `Waiting for results: ${nl}` }; }
     return { ok: true };
   };
@@ -146,12 +219,19 @@
   /* Day 3 (both groups play): which group owns each slot. 'S' = grounds start with different groups (FISAT: A,B,A,B,A,B,A; Boundary: B,A,B,A,B,A,B),
      'T' = both grounds start with A in Round 4 and Boundary flips in Round 5. */
   E.D3PAT = 'S';
+  /* 4 Dec 2026 rule: on Day 3 each group plays all its matches on one ground; a lot decides which group gets FISAT.
+     Round 4 order: 3v4, 1v2, 5v6, 7v8. Round 5 order: 1v2, 3v4, 5v6 (7v8 opens Day 4 on the same ground). */
+  E.D3SPLIT = true;
+  E.d3fisat = st => (st.lot && st.lot.d3) || 'A';
+  E.d3ground = (st, grp) => grp === E.d3fisat(st) ? 0 : 1;
+  E.d3group = (st, g) => g === 0 ? E.d3fisat(st) : (E.d3fisat(st) === 'A' ? 'B' : 'A');
+  E.drawD3 = (st, rand) => { st.lot.d3 = (rand || Math.random)() < 0.5 ? 'A' : 'B'; return st.lot.d3; };
   E.d3grp = (s, g) => E.D3PAT === 'U' ? (s % 2 === 0 ? 'A' : 'B') : (E.D3PAT === 'T' && s < 4) ? (s % 2 === 0 ? 'A' : 'B') : ((s % 2 === 0) === (g === 0) ? 'A' : 'B');
   E.positions = function (st, id) {
     const out = [];
     (E.STAGE_POS[id] || []).forEach(([d, s]) => [0, 1].forEach(g => { if (id === 'F' && g === 1) return;
       const o = { day: d, slot: s, ground: g, no: E.matchNo(st, d, s, g), start: E.slotStart(st, d, s) };
-      if (E.MODE === 'hybrid' && d === 3) o.grp = E.d3grp(s, g);   // Day 3: Group A and Group B matches alternate on each ground
+      if (E.MODE === 'hybrid' && d === 3) o.grp = E.D3SPLIT ? E.d3group(st, g) : E.d3grp(s, g);   // Day 3: one group per ground (by lot)
       out.push(o); }));
     return out;
   };
@@ -326,6 +406,26 @@
     } else if (/^[AB]-R[23]$/.test(id)) {
       const g = sd.group, r = E.pairGroup(st, g); notes = r.notes;
       created = E.scheduleBatch(st, id, half(r.pairs.map(p => mk(p[0], p[1], g, 'league', 'Round ' + sd.round, sd.round, id)), 4));
+    } else if (id === 'R4' && E.D3SPLIT) {
+      const all = [], ORD = [1, 0, 2, 3];   // pair index (0 = 1v2, 1 = 3v4, 2 = 5v6, 3 = 7v8) -> slot: 3v4 first, then 1v2, 5v6, 7v8
+      ['A', 'B'].forEach(g => { const r = E.pairGroup(st, g); notes.push(...r.notes.map(n => `Group ${g} ${n}`));
+        r.pairs.forEach((p, i) => { const m = mk(p[0], p[1], g, 'league', 'Round 4', 4, id); m.onlyDay = 3; m.onlySlot = ORD[i]; m.needGround = E.d3ground(st, g); all.push(m); }); });
+      created = E.scheduleBatch(st, id, all);
+      notes.push(`Day 3: Group ${E.d3fisat(st)} plays all its matches at ${st.settings.grounds[0]}, Group ${E.d3fisat(st) === 'A' ? 'B' : 'A'} at ${st.settings.grounds[1]} (by lot). Round 4 order: 3 v 4, 1 v 2, 5 v 6, 7 v 8`);
+    } else if (id === 'R5' && E.D3SPLIT) {
+      const all = [];
+      ['A', 'B'].forEach(g => {
+        const tb = E.standings(st, g).map(r => r.id), r = E.pairGroup(st, g), e8 = tb[7], gr = E.d3ground(st, g); notes.push(...r.notes.map(n => `Group ${g} ${n}`));
+        const r4last = st.matches.filter(m => m.stage === 'R4' && m.group === g && m.slot === 3).flatMap(m => [m.a, m.b]);
+        const top = [r.pairs[0], r.pairs[1]];
+        if (top[0].some(t => r4last.includes(t)) && !top[1].some(t => r4last.includes(t))) { top.reverse(); notes.push(`Group ${g}: Round 5 starts with 3 v 4 so no team plays back-to-back`); }
+        const low = [r.pairs[2], r.pairs[3]], d4 = low.find(p => p.includes(e8)) || low[1], other = low.find(p => p !== d4);
+        top.forEach((p, i) => { const m = mk(p[0], p[1], g, 'league', 'Round 5', 5, id); m.onlyDay = 3; m.onlySlot = 4 + i; m.needGround = gr; all.push(m); });
+        { const m = mk(other[0], other[1], g, 'league', 'Round 5', 5, id); m.onlyDay = 3; m.onlySlot = 6; m.needGround = gr; all.push(m); }
+        { const m = mk(d4[0], d4[1], g, 'league', 'Round 5 · Sunday morning', 5, id); m.onlyDay = 4; m.onlySlot = 0; m.needGround = gr; all.push(m); }
+      });
+      created = E.scheduleBatch(st, id, all);
+      notes.push('Round 5 order: 1 v 2, 3 v 4, 5 v 6. Each group\'s 7 v 8 match opens Sunday on the same ground');
     } else if (id === 'R4') {
       const all = [];
       ['A', 'B'].forEach(g => { const r = E.pairGroup(st, g); notes.push(...r.notes.map(n => `Group ${g} ${n}`)); r.pairs.forEach(p => all.push(mk(p[0], p[1], g, 'league', 'Round 4', 4, id))); });

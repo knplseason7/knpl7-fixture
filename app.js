@@ -85,9 +85,9 @@ function drawView(){
   let html=statusCard();
   if(!S.draw.groupsDone){
     wheel.mode='group';wheel.items=left;
-    html+=`<div class="card"><h2>1 · Group draw (Picker Wheel)</h2><p class="muted small">Each spin picks one team. The first 8 go to Group A, the next 8 to Group B. Group A plays 11, 13, 14 Feb; Group B plays 12, 13, 14 Feb.</p>
+    html+=`<div class="card"><h2>1 · Group draw (Picker Wheel)</h2><p class="muted small">Each spin picks one team; it then lands in Group A or B and a number (1–8) at random, within the balance rule below. Group A plays 11, 13, 14 Feb; Group B plays 12, 13, 14 Feb.</p>${potsCard(S)}${pickNote()}
 <div class="wheelbox"><div><canvas id="wheel" width="440" height="440"></canvas><div class="row" style="justify-content:center;margin-top:10px"><button class="btn gold" data-act="spin" ${wheel.spinning||!left.length?'disabled':''}>🎡 Spin (${left.length} left)</button><button class="btn ghost sm" data-act="quickdraw" ${wheel.spinning||!left.length?'disabled':''}>Auto-finish</button><button class="btn ghost sm" data-act="resetdraw">Reset</button></div></div>
-<div class="picks"><div><h3>Group A (${a.length}/8)</h3><ol>${slots(a,8)}</ol></div><div><h3>Group B (${b.length}/8)</h3><ol>${slots(b,8)}</ol></div></div></div></div>`;
+<div class="picks"><div><h3>Group A (${a.length}/8)</h3><ol>${slots(posArr(S,'A'),8)}</ol></div><div><h3>Group B (${b.length}/8)</h3><ol>${slots(posArr(S,'B'),8)}</ol></div></div></div></div>`;
   } else {
     html+=`<div class="card"><h2>Groups ✔ ${S.frozen?'':'<button class="btn ghost sm" data-act="resetdraw">Redo draw</button>'}</h2><div class="picks"><div><h3>Group A · 11, 13, 14 Feb</h3><ol>${slots(a,8)}</ol></div><div><h3>Group B · 12, 13, 14 Feb</h3><ol>${slots(b,8)}</ol></div></div></div>`;
     ['A','B'].forEach(g=>{
@@ -101,9 +101,11 @@ function drawView(){
       }
     });
   }
+  if(S.draw.groupsDone){const d=S.lot.d3,o=d==='A'?'B':'A';
+    html+=`<div class="card"><h2>3 · Day 3 ground lot ${d?'✔':''}</h2><p class="muted small">On Day 3 (13 Feb) each group plays all its matches on one ground. Round 4: 3 v 4, 1 v 2, 5 v 6, 7 v 8. Round 5: 1 v 2, 3 v 4, 5 v 6. Each group's Round 5 7 v 8 opens Day 4 on the same ground.</p>${d?`<div class="d3res"><span class="gtag g0">${esc(S.settings.grounds[0])}</span> <b>Group ${d}</b> &nbsp; <span class="gtag g1">${esc(S.settings.grounds[1])}</span> <b>Group ${o}</b></div>${S.stages.R4?'':'<button class="btn ghost sm" data-act="redod3">Redo lot</button>'}`:`<button class="btn gold" data-act="d3lot">🪙 Draw the Day 3 ground</button>`}</div>`;}
   return html;
 }
-const slots=(arr,n)=>Array.from({length:n},(_,i)=>arr[i]?`<li>${crest(arr[i])}<span>${esc(KE.tname(S,arr[i]))}</span></li>`:`<li class="empty">${i+1}</li>`).join('');
+const slots=(arr,n)=>Array.from({length:n},(_,i)=>arr[i]?`<li><em class="sn">${i+1}</em>${crest(arr[i])}<span>${esc(KE.tname(S,arr[i]))}</span></li>`:`<li class="empty">${i+1}</li>`).join('');
 function pairsDrawn(g){const p=wheel.target===g?wheel.picks:[];let h='';for(let i=0;i<4;i++){const a=p[i*2],b=p[i*2+1];h+=`<li>${a?crest(a):''}<span>${a?esc(KE.tname(S,a)):'?'} <b style="color:var(--gold2)">v</b> ${b?esc(KE.tname(S,b)):'?'}</span></li>`;}return h;}
 function drawWheel(){
   const cv=$('#wheel');if(!cv)return;const c=cv.getContext('2d'),n=wheel.items.length,R=cv.width/2;c.clearRect(0,0,cv.width,cv.height);
@@ -124,10 +126,19 @@ function spin(done){
   render_buttons();
 }
 function render_buttons(){document.querySelectorAll('[data-act=spin],[data-act=quickdraw]').forEach(b=>b.disabled=true);}
+const RND=()=>rnd(1e9)/1e9;
+let lastPick=null;
 function pickGroup(id){
-  const a=S.groups.A,b=S.groups.B;(a.length<8?a:b).push(id);S.draw.log.push({t:Date.now(),team:id,group:a.includes(id)?'A':'B'});
-  if(a.length+b.length===16)S.draw.groupsDone=true;save();render();toast(`${KE.tname(S,id)} → Group ${a.includes(id)?'A':'B'}`);
+  const r=KE.placeTeam(S,id,RND);lastPick={id,...r};save();render();toast(`${KE.tname(S,id)} → Group ${r.group} · No. ${r.no}`);
 }
+/* group lists in drawn position (1-8) while the draw is running */
+const posArr=(st,g)=>st.draw.pos?st.draw.pos[g]:st.groups[g];
+function potsCard(st,pub){
+  const pots=KE.pots(st),done=id=>st.groups.A.includes(id)?'A':st.groups.B.includes(id)?'B':'',bal=KE.groupBalance(st);
+  const pc=pots.map((p,i)=>`<div class="pot"><b>Pot ${i+1}</b>${p.map(id=>{const g=done(id);return `<span class="pt${g?' in':''}">${crest(id)}${esc(KE.tname(st,id))}${g?` <i>→ ${g}</i>`:''}</span>`;}).join('')}</div>`).join('');
+  return `<div class="pots">${pc}</div><p class="muted small" style="margin:6px 0 0">${x('Pots are based on the drafted core (owner + 2 drafted players, 70%) and past KNPL results (KNPL-4 to 6, 30%; new franchises counted as average). Each group gets 2 teams from every pot, and groups must stay balanced, so the wheel decides everything else: which team, which group and which number.','ഡ്രാഫ്റ്റ് ചെയ്ത കോർ (ഉടമ + 2 ഡ്രാഫ്റ്റ് കളിക്കാർ, 70%), മുൻ KNPL ഫലങ്ങൾ (KNPL-4 മുതൽ 6 വരെ, 30%; പുതിയ ടീമുകളെ ശരാശരിയായി കണക്കാക്കും) എന്നിവ അനുസരിച്ചാണ് പോട്ടുകൾ. ഓരോ ഗ്രൂപ്പിനും ഓരോ പോട്ടിൽ നിന്നും 2 ടീം കിട്ടും, രണ്ട് ഗ്രൂപ്പും തുല്യ ശക്തിയിൽ ആയിരിക്കും; ബാക്കി എല്ലാം (ഏത് ടീം, ഏത് ഗ്രൂപ്പ്, ഏത് നമ്പർ) ചക്രം തീരുമാനിക്കും.')}</p>${pub?'':`<p class="small" style="margin:4px 0 0"><b>Balance:</b> Group A ${bal.A.n?bal.A.idx.toFixed(1):'–'} · Group B ${bal.B.n?bal.B.idx.toFixed(1):'–'} <span class="muted">(strength index, average 50)</span></p>`}`;
+}
+const pickNote=()=>lastPick?`<div class="lastpick">🎯 ${crest(lastPick.id)}<b>${esc(KE.tname(S,lastPick.id))}</b> → <b>Group ${lastPick.group}</b> · No. ${lastPick.no}</div>`:'';
 function pickLot(id){
   wheel.picks.push(id);wheel.queue=wheel.queue.filter(x=>x!==id);
   if(!wheel.queue.length){const p=wheel.picks,g=wheel.target;S.lot[g]=[[p[0],p[1]],[p[2],p[3]],[p[4],p[5]],[p[6],p[7]]];wheel.target=null;wheel.picks=[];save();toast('Group '+g+' Round 1 pairs set');}
@@ -311,8 +322,7 @@ let SIM=null,simDay=1,simBatch=null;
 function simNew(){
   const st=KE.newState();st.teams=S.teams.map(t=>({id:t.id,name:t.name,owner:t.owner,c1:t.c1,c2:t.c2,logo:t.logo}));
   st.settings=JSON.parse(JSON.stringify(S.settings));
-  const ids=shuffle(st.teams.map(t=>t.id));st.groups.A=ids.slice(0,8);st.groups.B=ids.slice(8);st.draw.groupsDone=true;
-  ['A','B'].forEach(g=>{const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];});return st;
+  KE.balancedDraw(st,RND);psLot(st);return st;
 }
 const STR=()=>{const o={};S.teams.forEach(t=>o[t.id]=.6+Math.random()*.8);return o;};
 function simView(){
@@ -343,12 +353,12 @@ function simNextStage(){const st=SIM;for(const sd of KE.STAGES){if(!st.stages[sd
 
 /* ---------- PRACTICE SIMULATION (public, runs entirely in the visitor's browser: any number of people at once, nothing shared or saved on the server) ---------- */
 let PS=null,psDay=1;
-const PSKEY='knpl7_psim_v3';
-const frozenSig=()=>S.frozen?JSON.stringify(S.groups):'free';
-function psLot(st){['A','B'].forEach(g=>{if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});return st;}
+const PSKEY='knpl7_psim_v4';
+const frozenSig=()=>S.frozen?JSON.stringify([S.groups,S.lot.d3||'']):'free';
+function psLot(st){['A','B'].forEach(g=>{if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});if(st.draw.groupsDone&&!st.lot.d3)KE.drawD3(st,RND);return st;}
 function psNew(){
   const st=KE.newState();st.teams=S.teams;st.settings=JSON.parse(JSON.stringify(S.settings));st.sigf=frozenSig();
-  if(S.frozen){st.groups={A:S.groups.A.slice(),B:S.groups.B.slice()};st.draw.groupsDone=true;psLot(st);}
+  if(S.frozen){st.groups={A:S.groups.A.slice(),B:S.groups.B.slice()};st.draw.groupsDone=true;st.lot.d3=S.lot.d3||null;psLot(st);}
   return st;
 }
 function psLoad(){
@@ -365,8 +375,8 @@ const STAGE_HELP={
  'B-R1':['Group B plays on Friday. Round 1 is drawn by lot, just like Group A.','ഗ്രൂപ്പ് B വെള്ളിയാഴ്ച കളിക്കും. ഗ്രൂപ്പ് A പോലെ റൗണ്ട് 1 നറുക്കെടുപ്പിലൂടെയാണ്.'],
  'B-R2':['The ladder for Group B: rank by points then net run rate, then 1v2, 3v4, 5v6, 7v8.','ഗ്രൂപ്പ് B യുടെ ലാഡർ: പോയിന്റ്, പിന്നെ നെറ്റ് റൺ റേറ്റ് അനുസരിച്ച് റാങ്ക്; തുടർന്ന് 1-2, 3-4, 5-6, 7-8.'],
  'B-R3':['Group B Round 3: no repeat opponents if it can be avoided.','ഗ്രൂപ്പ് B റൗണ്ട് 3: സാധ്യമെങ്കിൽ എതിരാളികൾ ആവർത്തിക്കില്ല.'],
- 'R4':['Saturday: both groups play Round 4 on the table so far. Top half meets top half, bottom half meets bottom half.','ശനിയാഴ്ച: ഇതുവരെയുള്ള പട്ടിക അനുസരിച്ച് രണ്ട് ഗ്രൂപ്പും റൗണ്ട് 4 കളിക്കും. മുകളിലെ പകുതി മുകളിലെ പകുതിയോടും, താഴത്തെ പകുതി താഴത്തെ പകുതിയോടും കളിക്കും.'],
- 'R5':['The last league round. The final table decides who qualifies. The 8th placed team plays on Sunday morning.','ലീഗിലെ അവസാന റൗണ്ട്. അവസാന പട്ടിക ആരൊക്കെ യോഗ്യത നേടും എന്ന് തീരുമാനിക്കും. 8-ാം സ്ഥാനത്തുള്ള ടീം ഞായറാഴ്ച രാവിലെ കളിക്കും.'],
+ 'R4':['Saturday: each group plays all day on one ground (decided by lot). Round 4 order: 3 v 4 first, then 1 v 2, 5 v 6 and 7 v 8, so the top teams get a rest before Round 5.','ശനിയാഴ്ച: ഓരോ ഗ്രൂപ്പും ദിവസം മുഴുവൻ ഒരേ ഗ്രൗണ്ടിൽ കളിക്കും (ഏത് ഗ്രൗണ്ട് എന്നത് നറുക്കെടുപ്പിലൂടെ). റൗണ്ട് 4 ക്രമം: ആദ്യം 3-4, പിന്നെ 1-2, 5-6, 7-8; അങ്ങനെ മുൻനിര ടീമുകൾക്ക് റൗണ്ട് 5-ന് മുമ്പ് വിശ്രമം കിട്ടും.'],
+ 'R5':['The last league round, on the same ground: 1 v 2, then 3 v 4, then 5 v 6. The 7 v 8 match opens Sunday morning on the same ground. The final table decides who qualifies.','അവസാന ലീഗ് റൗണ്ട്, അതേ ഗ്രൗണ്ടിൽ: 1-2, പിന്നെ 3-4, പിന്നെ 5-6. 7-8 മത്സരം ഞായറാഴ്ച രാവിലെ അതേ ഗ്രൗണ്ടിൽ ആദ്യ മത്സരമായി നടക്കും. അവസാന പട്ടിക ആരൊക്കെ യോഗ്യത നേടും എന്ന് തീരുമാനിക്കും.'],
  'QF':['The top 4 of each group qualify. Quarter-finals cross the groups: QF1 A3 v B2, QF2 B1 v A4, QF3 A1 v B4, QF4 A2 v B3. QF1 and QF3 are on one ground, QF2 and QF4 on the other; a lot decides which is which. Each semi-final is played at the ground of its own quarter-finals.','ഓരോ ഗ്രൂപ്പിലെയും മികച്ച 4 ടീമുകൾ യോഗ്യത നേടും. ക്വാർട്ടർ ഫൈനലിൽ ഗ്രൂപ്പുകൾ പരസ്പരം കളിക്കും: QF1 A3-B2, QF2 B1-A4, QF3 A1-B4, QF4 A2-B3. QF1, QF3 ഒരു ഗ്രൗണ്ടിലും QF2, QF4 മറ്റേ ഗ്രൗണ്ടിലും; ഏത് ഗ്രൗണ്ട് എന്നത് നറുക്കെടുപ്പിലൂടെ. ഓരോ സെമിയും അതിന്റെ ക്വാർട്ടർ നടന്ന ഗ്രൗണ്ടിൽ.'],
  'SF':['Semi-finals: winner of QF1 plays winner of QF3, winner of QF2 plays winner of QF4.','സെമി ഫൈനൽ: QF1 വിജയി QF3 വിജയിയോടും, QF2 വിജയി QF4 വിജയിയോടും കളിക്കും.'],
  'F':['The Grand Final is at FISAT after a 45 minute break. If a finalist is at the other ground, that is when it travels.','45 മിനിറ്റ് ഇടവേളയ്ക്കു ശേഷം ഗ്രാൻഡ് ഫൈനൽ ഫിസാറ്റിൽ നടക്കും. ഫൈനലിസ്റ്റ് മറ്റേ ഗ്രൗണ്ടിലായിരുന്നെങ്കിൽ ആ സമയത്താണ് യാത്ര ചെയ്യേണ്ടത്.']
@@ -397,9 +407,9 @@ function psPlay(st,stageId){
   });
 }
 function psPick(id){
-  const a=PS.groups.A,b=PS.groups.B;(a.length<8?a:b).push(id);
-  if(a.length+b.length===16){PS.draw.groupsDone=true;psLot(PS);}
-  psSave();render();
+  const r=KE.placeTeam(PS,id,RND);lastPick={id,...r};
+  if(PS.draw.groupsDone)psLot(PS);
+  psSave();render();toast(`${KE.tname(PS,id)} → Group ${r.group} · No. ${r.no}`);
 }
 function psPosMap(st){const o={};['A','B'].forEach(g=>{if(!st.groups[g].length)return;o[g]={};KE.standings(st,g).forEach(r=>o[g][r.id]=r.pos);});return o;}
 function psLiveDay(st){const p=st.matches.filter(m=>m.status!=='done').sort((a,b)=>a.day-b.day||a.start-b.start)[0];if(p)return p.day;const all=st.matches.slice().sort((a,b)=>b.day-a.day)[0];return all?all.day:1;}
@@ -593,9 +603,9 @@ function psMyStrip(st){
 function psWheelCard(){
   const a=PS.groups.A,b=PS.groups.B,left=S.teams.map(t=>t.id).filter(i=>!a.includes(i)&&!b.includes(i));
   wheel.mode='ps';wheel.items=left;
-  return `<div class="card wcard"><h2>Step 1 · Draw the groups</h2><p class="muted small">${x('Spin the wheel. The first 8 teams go to Group A, the next 8 to Group B.','ചക്രം കറക്കൂ. ആദ്യത്തെ 8 ടീം ഗ്രൂപ്പ് A-യിലേക്ക്, അടുത്ത 8 ടീം ഗ്രൂപ്പ് B-യിലേക്ക്.')}</p>
+  return `<div class="card wcard"><h2>Step 1 · Draw the groups</h2><p class="muted small">${x('Spin the wheel. Each team lands in Group A or B with a number, at random.','ചക്രം കറക്കൂ. ഓരോ ടീമും ക്രമരഹിതമായി ഗ്രൂപ്പ് A-യിലോ B-യിലോ ഒരു നമ്പറോടെ എത്തും.')}</p>${potsCard(PS,1)}${pickNote()}
   <div class="wheelbox"><div><canvas id="wheel" width="440" height="440"></canvas><div class="row" style="justify-content:center;margin-top:10px"><button class="btn gold big" data-act="spin" ${wheel.spinning||!left.length?'disabled':''}>🎡 Spin (${left.length} left)</button><button class="btn ghost sm" data-act="quickdraw" ${wheel.spinning||!left.length?'disabled':''}>Finish quickly</button></div></div>
-  <div class="picks"><div><h3>Group A (${a.length}/8)</h3><ol>${slots(a,8)}</ol></div><div><h3>Group B (${b.length}/8)</h3><ol>${slots(b,8)}</ol></div></div></div></div>`;
+  <div class="picks"><div><h3>Group A (${a.length}/8)</h3><ol>${slots(posArr(PS,'A'),8)}</ol></div><div><h3>Group B (${b.length}/8)</h3><ol>${slots(posArr(PS,'B'),8)}</ol></div></div></div></div>`;
 }
 /* ---------- phone-friendly "this round" panel: only the live round, compact rows, no auto scrolling ---------- */
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:760px)').matches);
@@ -618,7 +628,9 @@ function roundView(st,nx){
   const sd=curStep(st,nx),rows=KE.grid(st).filter(r=>sd.stages.includes(r.stage)),gen=stGen(st,sd),done=gen&&stDone(st,sd);
   let h=`<div class="rnd"><div class="rnd-h"><h2>${esc(sd.name)}${sd.id==='R1'?' <span class="rsm">⭐ RSM Match</span>':''}</h2><span class="chip ${!gen?'lock':done?'done':'ready'}">${!gen?'🔒 '+x('Waiting for the draw','ഉണ്ടാക്കിയിട്ടില്ല'):done?'✓ '+x('Results in','ഫലം വന്നു'):'● '+x('Live: tap Play','ലൈവ്: Play അമർത്തൂ')}</span></div>`;
   if(done&&st.ladder&&st.ladder.name===sd.name)h+=`<button class="lbanner" data-act="pstab" data-t="lad">📊 ${x('See how the ladder changed','ലാഡർ എങ്ങനെ മാറി')} ›</button>`;
-  let last='';rows.forEach(r=>{const k=r.day+'|'+(r.group||'');if(k!==last){last=k;h+=`<div class="rnd-sub">${r.group?x('Group '+r.group,'ഗ്രൂപ്പ് '+r.group)+' · ':''}${KE.fmtDate(st,r.day).slice(0,11)}</div>`;}h+=crow(st,r);});
+  const gOf=r=>r.group||(r.day===3?(r.match&&r.match.group)||r.grp:'')||'';
+  if(KE.D3SPLIT)rows.sort((p,q)=>p.day-q.day||(p.day===3?gOf(p).localeCompare(gOf(q)):0)||p.no-q.no);
+  let last='';rows.forEach(r=>{const g=gOf(r),k=r.day+'|'+g;if(k!==last){last=k;h+=`<div class="rnd-sub">${g?x('Group '+g,'ഗ്രൂപ്പ് '+g)+' · ':''}${r.day===3&&KE.D3SPLIT&&g?esc(st.settings.grounds[r.ground])+' · ':''}${KE.fmtDate(st,r.day).slice(0,11)}</div>`;}h+=crow(st,r);});
   if(done&&nx)h+=`<p class="muted small" style="text-align:center;margin:10px 0 0">${x('Next: tap the button below to fill '+nx.sd.name+'.','അടുത്തത്: '+nx.sd.name+' നിറയ്ക്കാൻ താഴത്തെ ബട്ടൺ അമർത്തൂ.')}</p>`;
   return h+'</div>';
 }
@@ -665,7 +677,7 @@ function learnView(){
   return `<div class="pub" style="max-width:860px"><div class="crumbs"><a href="#/sim">▶ Play the simulation</a></div>
   <div class="sec"><h2><span class="n">★</span>The big picture</h2><p>${x('16 teams, two groups, five rounds, then knockouts. Every team plays 5 league matches.','16 ടീമുകൾ, രണ്ട് ഗ്രൂപ്പ്, അഞ്ച് റൗണ്ട്, അതിനു ശേഷം നോക്കൗട്ട്. ഓരോ ടീമും 5 ലീഗ് മത്സരങ്ങൾ കളിക്കും.')}</p>
   <div class="tl"><span class="st">Group draw</span><span class="ar">→</span><span class="st">5 ladder rounds</span><span class="ar">→</span><span class="st">Quarter-finals</span><span class="ar">→</span><span class="st">Semi-finals</span><span class="ar">→</span><span class="st">Grand Final</span></div></div>
-  <div class="sec"><h2><span class="n">1</span>Two groups</h2><p>${x('Teams are drawn by lot into Group A and Group B, 8 teams each.','ടീമുകളെ നറുക്കെടുപ്പിലൂടെ ഗ്രൂപ്പ് A, ഗ്രൂപ്പ് B എന്നിങ്ങനെ 8 വീതം തിരിക്കും.')}</p><p>${x('Group A plays on Thu 11 Feb, Sat 13 Feb and Sun 14 Feb. Group B plays on Fri 12 Feb, Sat 13 Feb and Sun 14 Feb.','ഗ്രൂപ്പ് A ഫെബ്രുവരി 11 (വ്യാഴം), 13 (ശനി), 14 (ഞായർ) തീയതികളിൽ കളിക്കും. ഗ്രൂപ്പ് B ഫെബ്രുവരി 12 (വെള്ളി), 13 (ശനി), 14 (ഞായർ) തീയതികളിൽ കളിക്കും.')}</p></div>
+  <div class="sec"><h2><span class="n">1</span>Two balanced groups</h2><p>${x('Teams are drawn by lot into Group A and Group B, 8 teams each. To keep the groups equal, the 16 teams are first placed in 4 pots by strength: the drafted core (owner + 2 drafted players, 70%) and past KNPL results (30%). Each group gets 2 teams from every pot. The wheel decides the rest: which team comes out, which group it goes to and its number.','ടീമുകളെ നറുക്കെടുപ്പിലൂടെ ഗ്രൂപ്പ് A, ഗ്രൂപ്പ് B എന്നിങ്ങനെ 8 വീതം തിരിക്കും. ഗ്രൂപ്പുകൾ തുല്യമാകാൻ, 16 ടീമുകളെ ആദ്യം ശക്തി അനുസരിച്ച് 4 പോട്ടുകളിലാക്കും: ഡ്രാഫ്റ്റ് ചെയ്ത കോർ (ഉടമ + 2 ഡ്രാഫ്റ്റ് കളിക്കാർ, 70%), മുൻ KNPL ഫലങ്ങൾ (30%). ഓരോ ഗ്രൂപ്പിനും ഓരോ പോട്ടിൽ നിന്നും 2 ടീം. ബാക്കി ചക്രം തീരുമാനിക്കും: ഏത് ടീം, ഏത് ഗ്രൂപ്പ്, ഏത് നമ്പർ.')}</p><p>${x('Group A plays on Thu 11 Feb, Sat 13 Feb and Sun 14 Feb. Group B plays on Fri 12 Feb, Sat 13 Feb and Sun 14 Feb.','ഗ്രൂപ്പ് A ഫെബ്രുവരി 11 (വ്യാഴം), 13 (ശനി), 14 (ഞായർ) തീയതികളിൽ കളിക്കും. ഗ്രൂപ്പ് B ഫെബ്രുവരി 12 (വെള്ളി), 13 (ശനി), 14 (ഞായർ) തീയതികളിൽ കളിക്കും.')}</p></div>
   <div class="sec"><h2><span class="n">2</span>Round 1: by lot</h2><p>${x('The first round pairs are drawn by lot (this is the Rising Star Marque match). A win is worth 2 points. Every match must have a winner; a tie goes to a Super Over.','ആദ്യ റൗണ്ടിലെ ജോടികൾ നറുക്കെടുപ്പിലൂടെ നിശ്ചയിക്കും (ഇതാണ് റൈസിംഗ് സ്റ്റാർ മാർക്വി മത്സരം). ജയത്തിന് 2 പോയിന്റ്. ഓരോ മത്സരത്തിനും ഒരു വിജയി വേണം; ടൈ ആയാൽ സൂപ്പർ ഓവർ.')}</p></div>
   <div class="sec"><h2><span class="n">3</span>The ladder (Round 2 onwards)</h2><p>${x('After every round the table is updated: points first, then net run rate. Then the ladder pairs teams next to each other:','ഓരോ റൗണ്ടിനു ശേഷവും പട്ടിക പുതുക്കും: ആദ്യം പോയിന്റ്, പിന്നെ നെറ്റ് റൺ റേറ്റ്. തുടർന്ന് ലാഡർ അടുത്തടുത്തുള്ള ടീമുകളെ ജോടിയാക്കും:')}</p>
   <div class="ladder">${rung(1,2)}${rung(2,1)}${rung(3,4)}${rung(4,3)}${rung(5,6,1)}${rung(6,5,1)}${rung(7,8,1)}${rung(8,7,1)}</div>
@@ -677,6 +689,9 @@ function learnView(){
   <div class="pairbox"><div class="opt"><b>Quarter-finals</b><br>QF1: A3 v B2<br>QF2: B1 v A4<br>QF3: A1 v B4<br>QF4: A2 v B3</div><div class="opt"><b>Semi-finals</b><br>${x('SF1: QF1 winner v QF3 winner','SF1: QF1 വിജയി v QF3 വിജയി')}<br>${x('SF2: QF2 winner v QF4 winner','SF2: QF2 വിജയി v QF4 വിജയി')}</div></div>
   <p>${x('The Grand Final is at FISAT on Sunday 14 Feb.','ഗ്രാൻഡ് ഫൈനൽ ഫെബ്രുവരി 14 ഞായറാഴ്ച ഫിസാറ്റിൽ (FISAT) നടക്കും.')}</p></div>
   <div class="sec"><h2><span class="n">6</span>Two grounds</h2><p>${x('Matches are played at FISAT and Boundary Grounds, which are not close. The fixture has fixed times for all 47 matches and tries to keep every team at one ground. When a team must change ground, it shows a red TRAVEL tag with the team name and the ground it comes from. The team is given a later slot so it has time to travel. All play ends by 6 PM.','മത്സരങ്ങൾ ഫിസാറ്റ്, ബൗണ്ടറി ഗ്രൗണ്ട്സ് എന്നീ രണ്ട് ഗ്രൗണ്ടുകളിലാണ്; ഇവ തമ്മിൽ അകലമുണ്ട്. 47 മത്സരങ്ങൾക്കും സമയം മുൻകൂട്ടി നിശ്ചയിച്ചിട്ടുണ്ട്; ഓരോ ടീമിനെയും കഴിയുന്നത്ര ഒരേ ഗ്രൗണ്ടിൽ നിർത്താൻ ശ്രമിക്കും. ഒരു ടീമിന് ഗ്രൗണ്ട് മാറേണ്ടി വന്നാൽ ടീമിന്റെ പേരും എവിടെ നിന്നാണ് വരേണ്ടത് എന്നതും ചുവന്ന TRAVEL ടാഗിൽ കാണിക്കും. യാത്രയ്ക്ക് സമയം കിട്ടാൻ ആ ടീമിന് പിന്നീടുള്ള സമയം നൽകും. എല്ലാ കളിയും വൈകിട്ട് 6 മണിക്ക് മുമ്പ് അവസാനിക്കും.')}</p></div>
+  <div class="sec"><h2><span class="n">7</span>Saturday: one ground per group</h2><p>${x('On Saturday 13 Feb both groups play Rounds 4 and 5. Each group stays on one ground all day, so nobody travels. A lot decides which group plays at FISAT.','ഫെബ്രുവരി 13 ശനിയാഴ്ച രണ്ട് ഗ്രൂപ്പും റൗണ്ട് 4, 5 കളിക്കും. ഓരോ ഗ്രൂപ്പും ദിവസം മുഴുവൻ ഒരേ ഗ്രൗണ്ടിൽ, അതിനാൽ ആർക്കും യാത്ര വേണ്ട. ഏത് ഗ്രൂപ്പ് ഫിസാറ്റിൽ കളിക്കും എന്നത് നറുക്കെടുപ്പിലൂടെ.')}</p>
+  <div class="pairbox"><div class="opt"><b>Round 4</b><br>1. 3 v 4<br>2. 1 v 2<br>3. 5 v 6<br>4. 7 v 8</div><div class="opt"><b>Round 5</b><br>5. 1 v 2<br>6. 3 v 4<br>7. 5 v 6<br>${x('Sunday 1st match: 7 v 8','ഞായർ ആദ്യ മത്സരം: 7-8')}</div></div>
+  <p class="small muted">${x('This order gives teams a rest between their two Saturday matches. If a team from the last Round 4 match ends up in the top 2, Round 5 starts with 3 v 4 instead, so nobody plays back-to-back.','ഈ ക്രമം ശനിയാഴ്ചത്തെ രണ്ട് മത്സരങ്ങൾക്കിടയിൽ ടീമുകൾക്ക് വിശ്രമം നൽകും. റൗണ്ട് 4-ലെ അവസാന മത്സരത്തിലെ ഒരു ടീം ആദ്യ 2-ൽ എത്തിയാൽ, റൗണ്ട് 5 3-4 മത്സരത്തോടെ തുടങ്ങും; അതിനാൽ ആരും തുടർച്ചയായി കളിക്കേണ്ടി വരില്ല.')}</p></div>
   <div class="sec" style="text-align:center"><h2 style="justify-content:center">Ready?</h2><a class="btn gold" href="#/sim" style="text-decoration:none">▶ Play the simulation</a></div></div>`;
 }
 function psActions(m){
@@ -716,10 +731,12 @@ document.addEventListener('click',async e=>{
     if(inSim()){spin(id=>psPick(id));break;}
     if(S.draw.groupsDone&&wheel.target)spin(id=>pickLot(id));else spin(id=>pickGroup(id));break;
   case 'quickdraw':
-    if(inSim()){const left=shuffle(S.teams.map(t=>t.id).filter(i=>!PS.groups.A.includes(i)&&!PS.groups.B.includes(i)));left.forEach(i=>(PS.groups.A.length<8?PS.groups.A:PS.groups.B).push(i));PS.draw.groupsDone=true;psLot(PS);psSave();render();break;}
+    if(inSim()){const left=shuffle(S.teams.map(t=>t.id).filter(i=>!PS.groups.A.includes(i)&&!PS.groups.B.includes(i)));left.forEach(i=>KE.placeTeam(PS,i,RND));lastPick=null;psLot(PS);psSave();render();break;}
     if(S.draw.groupsDone&&wheel.target){while(wheel.queue.length){wheel.picks.push(wheel.queue.splice(rnd(wheel.queue.length),1)[0]);}const p=wheel.picks,g=wheel.target;S.lot[g]=[[p[0],p[1]],[p[2],p[3]],[p[4],p[5]],[p[6],p[7]]];wheel.target=null;wheel.picks=[];save();render();}
-    else{const left=shuffle(S.teams.map(t=>t.id).filter(x=>!S.groups.A.includes(x)&&!S.groups.B.includes(x)));left.forEach(id=>(S.groups.A.length<8?S.groups.A:S.groups.B).push(id));S.draw.groupsDone=true;save();render();}break;
-  case 'resetdraw':if(S.frozen)return toast('Groups are frozen. Unfreeze first.',1);if(S.matches.length)return toast('Fixtures already exist. Use Settings → Reset everything.',1);if(!confirm('Reset the group draw?'))return;S.groups={A:[],B:[]};S.draw={groupsDone:false,log:[]};S.lot={A:null,B:null};save();render();break;
+    else{const left=shuffle(S.teams.map(t=>t.id).filter(x=>!S.groups.A.includes(x)&&!S.groups.B.includes(x)));left.forEach(id=>KE.placeTeam(S,id,RND));lastPick=null;save();render();}break;
+  case 'resetdraw':if(S.frozen)return toast('Groups are frozen. Unfreeze first.',1);if(S.matches.length)return toast('Fixtures already exist. Use Settings → Reset everything.',1);if(!confirm('Reset the group draw?'))return;S.groups={A:[],B:[]};S.draw={groupsDone:false,log:[]};S.lot={A:null,B:null,d3:null};lastPick=null;save();render();break;
+  case 'd3lot':if(S.lot.d3)break;{const g=KE.drawD3(S,RND);save();render();toast(`Day 3: Group ${g} at ${S.settings.grounds[0]}`);}break;
+  case 'redod3':if(S.stages.R4)return toast('Round 4 already generated',1);S.lot.d3=null;save();render();break;
   case 'startlot':wheel.target=el.dataset.g;wheel.queue=S.groups[wheel.target].slice();wheel.picks=[];render();break;
   case 'redolot':S.lot[el.dataset.g]=null;save();render();break;
   case 'gen':{const r=KE.generate(S,el.dataset.s);day=S.matches.find(m=>m.stage===el.dataset.s).day;save();render();toast(`${r.created.length} match(es) scheduled. Now create them in CricHeroes.`);break;}
@@ -752,7 +769,7 @@ document.addEventListener('click',async e=>{
   case 'chclear':if(S.chOrder)delete S.chOrder[el.dataset.g];save();render();break;
   case 'lang':LANG=el.dataset.l;try{localStorage.setItem('knpl7_lang',LANG);}catch(e){}render();break;
   case 'psreset':if(confirm('Reset your practice simulation?')){PS=psNew();psDay=1;psSave();render();}break;
-  case 'psgroups':{const ids=shuffle(S.teams.map(t=>t.id));PS=psNew();PS.groups={A:ids.slice(0,8),B:ids.slice(8)};PS.draw.groupsDone=true;psLot(PS);psSave();render();break;}
+  case 'psgroups':{PS=psNew();KE.balancedDraw(PS,RND);psLot(PS);psSave();render();break;}
   case 'psgen':{const sd=PSTEPS.find(q=>q.id===el.dataset.s);PS.snap=PS.snap||{};PS.fresh=[];sd.stages.forEach(id=>{if(!PS.stages[id]){if(id!=='A-R1'&&id!=='B-R1')PS.snap[id]=psPosMap(PS);KE.generate(PS,id);PS.matches.filter(m=>m.stage===id).forEach(m=>PS.fresh.push(m.no));}});PS.tab='fx';PS.day=psLiveDay(PS);psSave();render();if(MOB())window.scrollTo(0,0);break;}
   case 'psres':{const sd=PSTEPS.find(q=>q.id===el.dataset.s),before=psPosMap(PS);PS.fresh=[];sd.stages.forEach(id=>{psPlay(PS,id);PS.matches.filter(m=>m.stage===id).forEach(m=>PS.fresh.push(m.no));});if(['R1','R2','R3','R4','R5'].includes(sd.id)){PS.hist=PS.hist||{};PS.hist[sd.id]=psPosMap(PS);}PS.ladder={name:sd.name,before};PS.news=psNews(PS,sd,before);PS.tab=MOB()?'fx':'lad';PS.day=psLiveDay(PS);psSave();render();if(MOB())window.scrollTo(0,0);break;}
   case 'emtab':{emb.tab=el.dataset.t;if(emb.tab==='prac')embPractice();render();break;}
