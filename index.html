@@ -120,6 +120,13 @@ label{font-size:12px;font-weight:600;color:var(--maroon);display:block;margin-bo
 .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 10px;font-size:13px}
 .side{display:inline-flex;align-items:center;gap:6px;padding:2px 6px 2px 2px;border-radius:999px;border:1.5px solid transparent}
 .tvteam{background:#fde8e8;border-color:var(--red);color:#8a1c1c}
+.rpb{display:inline-block;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;letter-spacing:.4px;white-space:nowrap}.rpb.swap{background:#6D28D9;color:#fff}.rpb.rem{background:#B45309;color:#fff}
+.mcx.pt-swap,.crow.pt-swap{box-shadow:inset 0 0 0 3px #A78BFA}.mcx.pt-rem,.crow.pt-rem{box-shadow:inset 0 0 0 3px #F59E0B}
+.pnote{font-size:12px;line-height:1.35;margin:6px 8px 0;padding:5px 8px;border-radius:8px}.pnote.swap{background:#F3E8FF;color:#4C1D95}.pnote.rem{background:#FEF3C7;color:#78350F}
+.mwin{display:flex;gap:6px;align-items:center;justify-content:center;margin:8px 6px 2px;flex-wrap:wrap}.mwin .lbl{font-size:11px;color:var(--mute);font-weight:700}
+.ptleg{margin:2px 0 8px}.mwin button{font-weight:700;font-size:12px;font-family:inherit;padding:6px 11px;border-radius:999px;border:1.5px solid #D9A441;background:#FFF6DF;color:#3B0F1A;cursor:pointer;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mwin button:hover{background:#F2B544}
+.mwin .undo{border-color:#ccc;background:#fff;color:#555;max-width:none}
+.crow .mwin{flex-wrap:nowrap}.crow .mwin .lbl{display:none}.crow .mwin button{flex:1;max-width:50%;padding:7px 8px}
 .tvb{background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:6px;padding:1px 6px;letter-spacing:.5px}
 .mc.hastravel{box-shadow:0 0 0 1px #f1b4b4}
 .trline{background:#fde8e8;border-radius:8px;padding:4px 8px;margin-top:6px;color:#8a1c1c;font-size:12px;font-weight:600}
@@ -274,10 +281,10 @@ details.donegrp>summary{cursor:pointer;list-style:none}details.donegrp>summary::
 <div class="top" id="top"><div class="top-in"><div class="brand"><img src="assets/knpl_logo.png" alt="KNPL"><div><b>KNPL-7 FIXTURE CENTRE</b><small>11–14 FEB 2027 · ANGAMALY</small></div></div><div class="who" id="who"></div></div><div class="tabs" id="tabs"></div></div>
 <main id="main"></main>
 <div id="modal"></div>
-<script src="config.js?v=15"></script>
-<script src="engine.js?v=15"></script>
-<script src="verify.js?v=15"></script>
-<script src="thumb.js?v=15"></script>
+<script src="config.js?v=16"></script>
+<script src="engine.js?v=16"></script>
+<script src="verify.js?v=16"></script>
+<script src="thumb.js?v=16"></script>
 <script defer src="vendor/pdf-lib.min.js"></script>
 <button id="fsBtn" type="button" aria-label="Full screen" title="Full screen (F)">⛶ Full screen</button>
 <script>
@@ -293,6 +300,6 @@ details.donegrp>summary{cursor:pointer;list-style:none}details.donegrp>summary::
   addEventListener('hashchange',vis);vis();
 })();
 </script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

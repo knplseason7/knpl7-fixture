@@ -421,6 +421,24 @@ function ladderCap(st,m){
   const lo=Math.min(pa,pb),hi=Math.max(pa,pb),std=lo%2===1&&hi===lo+1;
   return `🪜 ${ordn(lo)} v ${ordn(hi)}${std?'':' · '+x('shuffled, already met','മാറ്റിയിട്ടു, നേരത്തെ കളിച്ചു')}`;
 }
+/* repeat / partner-change markers (practice simulator): standard pairs are 1v2, 3v4, 5v6, 7v8 on the table just before the round */
+function pairTag(st,m){
+  if(!m||m.kind!=='league'||!(m.round>1)||!m.a||!m.b)return null;
+  const prev=st.matches.find(q=>q!==m&&q.kind==='league'&&q.round<m.round&&((q.a===m.a&&q.b===m.b)||(q.a===m.b&&q.b===m.a)));
+  if(prev)return {k:'rem',r:prev.round};
+  const snap=st.snap&&st.snap[m.stage],g=m.group,pm=snap&&g&&snap[g];
+  if(!pm||!pm[m.a]||!pm[m.b])return null;
+  const a=pm[m.a],b=pm[m.b],lo=Math.min(a,b),hi=Math.max(a,b);
+  return (hi-lo===1&&lo%2===1)?null:{k:'swap',a,b};
+}
+const ptBadge=t=>!t?'':t.k==='rem'?'<span class="rpb rem" title="These two teams already played each other">🔁 REMATCH</span>':'<span class="rpb swap" title="Partners were changed because the normal pair had already played">🔄 PARTNER CHANGED</span>';
+const ptNote=t=>!t?'':t.k==='rem'?`<div class="pnote rem">🔁 ${x('Rematch: they met in Round '+t.r+'. Every other option inside the half was also a repeat.','വീണ്ടും: റൗണ്ട് '+t.r+'-ൽ ഇവർ കളിച്ചതാണ്. പകുതിക്കുള്ളിലെ മറ്റ് എല്ലാ വഴികളും ആവർത്തനമായിരുന്നു.')}</div>`:`<div class="pnote swap">🔄 ${x('Partner changed: '+t.a+' v '+t.b+' on the table, because the normal pair had already met.','എതിരാളി മാറ്റി: പട്ടികയിൽ '+t.a+' v '+t.b+'; സാധാരണ ജോഡി നേരത്തെ കളിച്ചതുകൊണ്ട്.')}</div>`;
+/* manual winners (practice only): tap the winning team on a live match; undo while the next round is not generated */
+function manualBar(st,m){
+  if(st!==PS||!m||!m.a||!m.b)return '';
+  if(m.status==='done'){const locked=KE.STAGES.some(q=>(q.needs||[]).includes(m.stage)&&st.stages[q.id]);return locked?'':`<div class="mwin"><button class="undo" data-act="psclr" data-n="${m.no}">↩ ${x('Change result','ഫലം മാറ്റുക')}</button></div>`;}
+  return `<div class="mwin"><span class="lbl">${x('Winner:','വിജയി:')}</span><button data-act="pswin" data-n="${m.no}" data-w="${m.a}">🏆 ${esc(KE.tname(st,m.a))}</button><button data-act="pswin" data-n="${m.no}" data-w="${m.b}">🏆 ${esc(KE.tname(st,m.b))}</button></div>`;
+}
 function mcx(st,r){
   const m=r.match,mine=m&&st.my&&(m.a===st.my||m.b===st.my),cls=!m?'blank':m.status==='done'?'done':'live';
   const team=id=>{
@@ -432,9 +450,9 @@ function mcx(st,r){
   const when=dl?`<s class="was">${KE.clock12(st,m.plan)}</s> → <b class="chg">${KE.clock12(st,m.start)}</b> <small class="late">+${m.delay} min</small>`:KE.clock12(st,m?m.start:r.start);
   const trv=m?(m.travel||[]).map(t=>{const pm=st.matches.find(q=>q.no===t.prevNo)||prevInfo(st,m,t.team),pe=pm?KE.clock12(st,pm.end):'';
     return `<div class="trbar${t.team===st.my?' me':''}">✈ <b>${esc(KE.tname(st,t.team))}</b> ${x('travels from','യാത്ര ചെയ്യണം:')} ${esc(gshort(st,t.from))}${pe?` · ${x('last match ended','കഴിഞ്ഞ മത്സരം തീർന്നത്')} <b>${pe}</b>`:''}${t.delay?`<div class="trchg">⏱ ${x('Start moved '+KE.clock12(st,m.plan)+' → '+KE.clock12(st,m.start)+' (30 min ground-change time)',KE.clock12(st,m.plan)+' → '+KE.clock12(st,m.start)+' ആയി മാറ്റി (30 മിനിറ്റ് ഗ്രൗണ്ട് മാറ്റ സമയം)')}</div>`:''}</div>`;}).join(''):'';
-  const cap=m?ladderCap(st,m):'';
-  return `<div class="mcx ${cls}${mine?' mine':''}${dl?' timechg':''}${m&&(st.fresh||[]).includes(m.no)?' fresh':''}"><div class="mh"><span class="n">#${r.no}</span><span class="gtag g${r.ground}">${esc(gshort(st,r.ground))}</span>${rsmTag(r)}<span class="rdl">${m?esc(short(m)):esc(r.roundName)}</span>${m?`<button class="ico" title="Thumbnail" data-act="psthumb" data-n="${m.no}">🖼</button>`:''}</div>
-  <div class="vsr">${team(m&&m.a)}<span class="vsb">VS</span>${team(m&&m.b)}</div>
+  const cap=m?ladderCap(st,m):'',pt=pairTag(st,m);
+  return `<div class="mcx ${cls}${mine?' mine':''}${dl?' timechg':''}${m&&(st.fresh||[]).includes(m.no)?' fresh':''}${pt?' pt-'+pt.k:''}"><div class="mh"><span class="n">#${r.no}</span><span class="gtag g${r.ground}">${esc(gshort(st,r.ground))}</span>${rsmTag(r)}${ptBadge(pt)}<span class="rdl">${m?esc(short(m)):esc(r.roundName)}</span>${m?`<button class="ico" title="Thumbnail" data-act="psthumb" data-n="${m.no}">🖼</button>`:''}</div>
+  <div class="vsr">${team(m&&m.a)}<span class="vsb">VS</span>${team(m&&m.b)}</div>${ptNote(pt)}${manualBar(st,m)}
   ${m?`<div class="mf"><span class="wh">🕒 ${when}</span>${cap?`<span class="cap">${cap}</span>`:''}</div>`:`<div class="mf"><span>🕒 ~${KE.clock12(st,r.start)}</span><span class="cap">🔒 ${x('opens when this round is generated','ഈ റൗണ്ട് ഉണ്ടാക്കുമ്പോൾ തുറക്കും')}</span></div>`}${trv}</div>`;
 }
 function fxTable(st,day){
@@ -627,8 +645,8 @@ function crow(st,r){
   const time=m?(dl?`<s class="was">${KE.clock12(st,m.plan)}</s> → <b class="chg">${KE.clock12(st,m.start)}</b>`:KE.clock12(st,m.start)):'~'+KE.clock12(st,r.start);
   const trv=m?(m.travel||[]).map(t=>{const pm=st.matches.find(q=>q.no===t.prevNo),pe=pm?KE.clock12(st,pm.end):'';
     return `<div class="ctr${t.team===my?' me':''}">✈ <b>${esc(KE.tname(st,t.team))}</b> ${x('from','from')} ${esc(gshort(st,t.from))}${pe?` · ${x('last match ended','കഴിഞ്ഞ മത്സരം തീർന്നത്')} <b>${pe}</b>`:''}${t.delay?`<div class="ctc">⏱ ${x('Start moved','സമയം മാറ്റി')} ${KE.clock12(st,m.plan)} → ${KE.clock12(st,m.start)} (+${t.delay} min)</div>`:''}</div>`;}).join(''):'';
-  const cls=!m?'blank':m.status==='done'?'done':'live';
-  return `<div class="crow ${cls}${m&&my&&(m.a===my||m.b===my)?' mine':''}${dl?' timechg':''}"><div class="ch"><b>#${r.no}</b><span class="gtag g${r.ground}">${esc(gshort(st,r.ground))}</span>${rsmTag(r)}<span class="ctm">🕒 ${time}</span>${m&&m.result&&m.result.ra!==''&&m.result.ra!=null?`<span class="csc">${esc(m.result.ra)} v ${esc(m.result.rb)}</span>`:''}</div><div class="cv">${tm(m&&m.a)}<span class="cvs">v</span>${tm(m&&m.b)}</div>${trv}</div>`;
+  const cls=!m?'blank':m.status==='done'?'done':'live',pt=pairTag(st,m);
+  return `<div class="crow ${cls}${m&&my&&(m.a===my||m.b===my)?' mine':''}${dl?' timechg':''}${pt?' pt-'+pt.k:''}"><div class="ch"><b>#${r.no}</b><span class="gtag g${r.ground}">${esc(gshort(st,r.ground))}</span>${rsmTag(r)}${ptBadge(pt)}<span class="ctm">🕒 ${time}</span>${m&&m.result&&m.result.ra!==''&&m.result.ra!=null?`<span class="csc">${esc(m.result.ra)} v ${esc(m.result.rb)}</span>`:''}</div><div class="cv">${tm(m&&m.a)}<span class="cvs">v</span>${tm(m&&m.b)}</div>${ptNote(pt)}${manualBar(st,m)}${trv}</div>`;
 }
 function roundView(st,nx){
   const sd=curStep(st,nx),rows=KE.grid(st).filter(r=>sd.stages.includes(r.stage)),gen=stGen(st,sd),done=gen&&stDone(st,sd);
@@ -656,15 +674,15 @@ function psView(){
   h+=`<div class="prog">${psSteps(st).map((s,i,arr)=>{const cur=!s.done&&(i===0||arr[i-1].done);return `<span class="${s.done?'done':cur?'cur':''}">${s.done?'✓ ':''}${esc(s.label)}</span>`;}).join('')}</div>`;
   if(fin){const w=fin.result.winner;h+=`<div class="champ">🏆 ${x(`${KE.tname(st,w)} are the CHAMPIONS!`,`${KE.tname(st,w)} ചാമ്പ്യന്മാർ!`)}${w===st.my?'<div class="small">⭐ '+x('Your team won it all!','നിങ്ങളുടെ ടീം കപ്പ് നേടി!')+'</div>':''}</div>`;}
   h+=psMyStrip(st);
-  if(nx){const hp=STAGE_HELP[nx.sd.stages[0]];h+=`<div class="card coach"><h2>${nx.kind==='gen'?'Next: '+esc(nx.sd.name):esc(nx.sd.name)+': fixture ready'}</h2><p>${nx.kind==='gen'?x(...hp):x('Fixture is ready. Tap Play to get the results automatically. Then watch how the ladder changes.','ഫിക്സ്ചർ തയ്യാർ. Play അമർത്തിയാൽ ഫലങ്ങൾ ഓട്ടോമാറ്റിക്കായി വരും. എന്നിട്ട് ലാഡർ എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.')}</p></div>`;}
+  if(nx){const hp=STAGE_HELP[nx.sd.stages[0]];h+=`<div class="card coach"><h2>${nx.kind==='gen'?'Next: '+esc(nx.sd.name):esc(nx.sd.name)+': fixture ready'}</h2><p>${nx.kind==='gen'?x(...hp):x('Fixture is ready. Tap Play for automatic results, or tap 🏆 on each match to pick the winner yourself (manual). Then watch how the ladder changes.','ഫിക്സ്ചർ തയ്യാർ. Play അമർത്തിയാൽ ഫലങ്ങൾ ഓട്ടോമാറ്റിക്കായി വരും. എന്നിട്ട് ലാഡർ എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.')}</p></div>`;}
   const tab=st.tab||'fx',day=st.day||psLiveDay(st);
   h+=`<div class="tabs2">${(MOB()?[['fx','Round'],['lad','Ladder'],['res','Results'],['all','Fixture']]:[['fx','Fixture'],['res','Results'],['lad','Ladder']]).concat(st.my?[['me',MOB()?'⭐ Me':'My team']]:[]).map(t=>`<button class="t2${tab===t[0]?' on':''}" data-act="pstab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
-  if(tab==='fx'&&MOB())h+=roundView(st,nx);
+  if(tab==='fx'&&MOB())h+=(st.matches.some(m=>pairTag(st,m))?`<div class="small muted ptleg"><span class="rpb swap">🔄 PARTNER CHANGED</span> <span class="rpb rem">🔁 REMATCH</span> ${x('= the normal pair had already met.','= സാധാരണ ജോഡി നേരത്തെ കളിച്ചതാണ്.')}</div>`:'')+roundView(st,nx);
   else if(tab==='fx'||tab==='all'){
     const live=psLiveDay(st);
     h+=`<div class="daytabs">${[1,2,3,4].map(d=>`<button class="dt${day===d?' on':''}" data-act="psday" data-d="${d}">${KE.fmtDate(st,d).slice(0,11)}${live===d&&st.matches.length?' •':''}</button>`).join('')}</div>`;
     h+=`<div class="small muted legend"><span class="tvb">✈ TRAVEL</span> ${x('= this team must change ground. If its last match just ended, its match starts 30 min after that (ground change time).','= ഈ ടീം ഗ്രൗണ്ട് മാറണം. അവസാന മത്സരം കഴിഞ്ഞ ഉടനെയാണെങ്കിൽ, 30 മിനിറ്റ് കഴിഞ്ഞേ ഈ മത്സരം തുടങ്ങൂ (ഗ്രൗണ്ട് മാറ്റ സമയം).')} <span class="muted">${x('Locked cards open when that round is generated. Times shown are reference times.','പൂട്ടിയ കാർഡുകൾ ആ റൗണ്ട് ഉണ്ടാക്കുമ്പോൾ തുറക്കും. കാണിച്ചിരിക്കുന്നത് സാധാരണ സമയമാണ്.')}</span></div>`;
-    h+=fxTable(st,day);
+    h+=`<div class="small muted ptleg"><span class="rpb swap">🔄 PARTNER CHANGED</span> <span class="rpb rem">🔁 REMATCH</span> ${x('= the normal pair (1v2, 3v4…) had already met. Tap 🏆 on a match to pick the winner yourself.','= സാധാരണ ജോഡി (1v2, 3v4…) നേരത്തെ കളിച്ചതാണ്. വിജയിയെ സ്വയം തിരഞ്ഞെടുക്കാൻ 🏆 അമർത്തൂ.')}</div>`;h+=fxTable(st,day);
   } else if(tab==='res')h+=resultsList(st); else if(tab==='me'&&st.my)h+=journeyView(st); else h+=ladderView(st);
   if(nx)h+=`<div class="fabbar"><button class="btn gold big" data-act="${nx.act}" data-s="${nx.s}">${esc(nx.label)}</button></div>`;
   else if(fin)h+=`<div class="fabbar"><button class="btn gold big" data-act="psreset">🔁 Play again</button></div>`;
@@ -778,7 +796,16 @@ document.addEventListener('click',async e=>{
   case 'psreset':if(confirm('Reset your practice simulation?')){PS=psNew();psDay=1;psSave();render();}break;
   case 'psgroups':{PS=psNew();KE.balancedDraw(PS,RND);psLot(PS);psSave();render();break;}
   case 'psgen':{const sd=PSTEPS.find(q=>q.id===el.dataset.s);PS.snap=PS.snap||{};PS.fresh=[];sd.stages.forEach(id=>{if(!PS.stages[id]){if(id!=='A-R1'&&id!=='B-R1')PS.snap[id]=psPosMap(PS);KE.generate(PS,id);PS.matches.filter(m=>m.stage===id).forEach(m=>PS.fresh.push(m.no));}});PS.tab='fx';PS.day=psLiveDay(PS);psSave();render();if(MOB())window.scrollTo(0,0);break;}
-  case 'psres':{const sd=PSTEPS.find(q=>q.id===el.dataset.s),before=psPosMap(PS);PS.fresh=[];sd.stages.forEach(id=>{psPlay(PS,id);PS.matches.filter(m=>m.stage===id).forEach(m=>PS.fresh.push(m.no));});if(['R1','R2','R3','R4','R5'].includes(sd.id)){PS.hist=PS.hist||{};PS.hist[sd.id]=psPosMap(PS);}PS.ladder={name:sd.name,before};PS.news=psNews(PS,sd,before);PS.tab=MOB()?'fx':'lad';PS.day=psLiveDay(PS);psSave();render();if(MOB())window.scrollTo(0,0);break;}
+  case 'psres':{const sd=PSTEPS.find(q=>q.id===el.dataset.s),any=PS.matches.some(m=>sd.stages.includes(m.stage)&&m.status==='done'),before=any&&PS.stepBefore&&PS.stepBefore[sd.id]?PS.stepBefore[sd.id]:psPosMap(PS);PS.fresh=[];sd.stages.forEach(id=>{psPlay(PS,id);PS.matches.filter(m=>m.stage===id).forEach(m=>PS.fresh.push(m.no));});if(['R1','R2','R3','R4','R5'].includes(sd.id)){PS.hist=PS.hist||{};PS.hist[sd.id]=psPosMap(PS);}PS.ladder={name:sd.name,before};PS.news=psNews(PS,sd,before);PS.tab=MOB()?'fx':'lad';PS.day=psLiveDay(PS);psSave();render();if(MOB())window.scrollTo(0,0);break;}
+  case 'pswin':{const no=+el.dataset.n,m=PS.matches.find(q=>q.no===no);if(!m||m.status==='done')break;
+    const sd=PSTEPS.find(q=>q.stages.includes(m.stage));PS.stepBefore=PS.stepBefore||{};
+    if(!PS.matches.some(q=>sd.stages.includes(q.stage)&&q.status==='done'))PS.stepBefore[sd.id]=psPosMap(PS);
+    const w=el.dataset.w;let r=KE.simResult(PS,m,STR());if(r.winner!==w)r={winner:w,ra:r.rb,oa:r.ob,rb:r.ra,ob:r.oa,sim:true};
+    KE.setResult(PS,no,r);PS.fresh=[no];
+    if(stDone(PS,sd)){const before=PS.stepBefore[sd.id]||psPosMap(PS);if(['R1','R2','R3','R4','R5'].includes(sd.id)){PS.hist=PS.hist||{};PS.hist[sd.id]=psPosMap(PS);}PS.ladder={name:sd.name,before};PS.news=psNews(PS,sd,before);}
+    {const cd=PS.day||m.day;if(!PS.matches.some(q=>q.day===cd&&q.status!=='done'&&q.a&&q.b)){const nd=PS.matches.filter(q=>q.status!=='done'&&q.a&&q.b).sort((a,b)=>a.day-b.day)[0];if(nd&&PS.day)PS.day=nd.day;}}
+    psSave();render();toast(`🏆 ${KE.tname(PS,w)} ${x('wins','ജയിച്ചു')}`);break;}
+  case 'psclr':{const no=+el.dataset.n,m=PS.matches.find(q=>q.no===no);if(!m)break;KE.clearResult(PS,no);const sd=PSTEPS.find(q=>q.stages.includes(m.stage));if(PS.hist)delete PS.hist[sd.id];if(PS.ladder&&PS.ladder.name===sd.name)PS.ladder=null;PS.news=null;psSave();render();break;}
   case 'emtab':{emb.tab=el.dataset.t;if(emb.tab==='prac')embPractice();render();break;}
   case 'psday':PS.day=+el.dataset.d;psSave();render();break;
   case 'pspdf':psPdf();break;
@@ -827,6 +854,6 @@ let wasMob=MOB();window.addEventListener('resize',()=>{const m=MOB();if(m!==wasM
   try{session=JSON.parse(sessionStorage.getItem(LSS));}catch(e){}
   if(CFG.API_URL){try{AUTH=await api('authInfo');}catch(e){}}
   await load();render();
-  window.__KNPL={get S(){return S;},render};
+  window.__KNPL={get S(){return S;},get PS(){return PS;},psPick,pairTag,render};
 })();
 })();
