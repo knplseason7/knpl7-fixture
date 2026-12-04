@@ -595,6 +595,17 @@ function psMyStrip(st){
   if(MOB()&&!nx&&!fin)return '';
   return `<div class="mystrip">${crest(st.my)}<div><div class="small muted">⭐ ${esc(KE.tname(st,st.my))} · ${won} ${x('won','ജയം')}</div><div>${line}</div></div></div>`;
 }
+/* published pools (from the pool draw): shown at the top of the simulator instead of the wheel */
+const PDAYS={A:[['Thu','11 Feb'],['Sat','13 Feb'],['Sun','14 Feb']],B:[['Fri','12 Feb'],['Sat','13 Feb'],['Sun','14 Feb']]};
+function finalPoolsCard(st){
+  const d3=S.lot&&S.lot.d3;
+  const col=g=>{const gr=d3?(d3===g?0:1):null;return `<div class="fpool"><div class="fph"><b>Pool ${g}</b><span class="muted small">${x('Group '+g+' in the fixture','ഫിക്സ്ചറിൽ ഗ്രൂപ്പ് '+g)}</span></div>
+    <div class="fpd">${PDAYS[g].map(d=>`<span><small>${d[0]}</small>${d[1]}</span>`).join('')}<em>2027</em></div>
+    ${gr!=null?`<div class="fpg g${gr}">${x('Day 3 (Sat 13 Feb): all matches at '+S.settings.grounds[gr],'ദിവസം 3 (ഫെബ്രു 13 ശനി): എല്ലാ മത്സരങ്ങളും '+S.settings.grounds[gr]+'-ൽ')}</div>`:''}
+    <ol>${S.groups[g].map((id,i)=>`<li class="${id===st.my?'me':''}"><em>${i+1}</em>${crest(id)}<span>${esc(KE.tname(S,id))}</span></li>`).join('')}</ol></div>`;};
+  return `<details class="card fpools" ${psAnyPlayed(st)?'':'open'}><summary><h2 style="display:inline">🏆 ${x('KNPL-7 pools (final)','KNPL-7 പൂളുകൾ (അന്തിമം)')}</h2></summary><div class="fpgrid">${col('A')}${col('B')}</div></details>`;
+}
+const psAnyPlayed=st=>st.matches.some(m=>m.status==='done');
 function psWheelCard(){
   const a=PS.groups.A,b=PS.groups.B,left=S.teams.map(t=>t.id).filter(i=>!a.includes(i)&&!b.includes(i));
   wheel.mode='ps';wheel.items=left;
@@ -641,6 +652,7 @@ function psView(){
   ${sel}<p class="small muted" style="margin-top:6px">${x('Pick your team and it wins every match and lifts the trophy!','നിങ്ങളുടെ ടീമിനെ തിരഞ്ഞെടുത്താൽ അത് എല്ലാ കളിയും ജയിച്ച് കപ്പ് നേടും!')}</p></div>`;
   else h+=`<div class="row topbar" style="flex-wrap:nowrap;margin-bottom:10px">${sel}<button class="btn ghost sm" data-act="pspdf">⬇ PDF</button><button class="btn ghost sm" data-act="psreset">↺ Reset</button></div>`;
   if(!st.draw.groupsDone){return h+psWheelCard()+'</div>';}
+  if(S.frozen)h+=finalPoolsCard(st);
   h+=`<div class="prog">${psSteps(st).map((s,i,arr)=>{const cur=!s.done&&(i===0||arr[i-1].done);return `<span class="${s.done?'done':cur?'cur':''}">${s.done?'✓ ':''}${esc(s.label)}</span>`;}).join('')}</div>`;
   if(fin){const w=fin.result.winner;h+=`<div class="champ">🏆 ${x(`${KE.tname(st,w)} are the CHAMPIONS!`,`${KE.tname(st,w)} ചാമ്പ്യന്മാർ!`)}${w===st.my?'<div class="small">⭐ '+x('Your team won it all!','നിങ്ങളുടെ ടീം കപ്പ് നേടി!')+'</div>':''}</div>`;}
   h+=psMyStrip(st);
