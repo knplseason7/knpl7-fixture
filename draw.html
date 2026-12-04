@@ -128,12 +128,15 @@ html,body{height:100%;background:#0c0306;overflow:hidden;font-family:Poppins,sys
 #login button{width:100%}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:60;display:none}
 #toast.on{display:block}
+#fsb{position:absolute;right:14px;top:50%;transform:translateY(-50%);padding:5px 14px;border-radius:999px;border:1px solid var(--gold);background:rgba(242,181,68,.12);color:var(--gold);font:700 13px Poppins,sans-serif;cursor:pointer}
+.demotag{display:none;margin-left:14px;padding:6px 14px;border-radius:999px;background:#c2410c;color:#fff;font:800 14px Poppins,sans-serif;letter-spacing:1px}
+body.demo .demotag{display:inline-block}
 </style>
 </head>
 <body>
 <div id="stage">
   <div class="hd"><img src="assets/knpl_logo.png" alt="KNPL"><h1>KNPL-7 · POOL DRAW<small>Playbook Series · Session 2 · The Game &nbsp;·&nbsp; 11–14 Feb 2027 · FISAT &amp; Boundary Grounds, Angamaly</small></h1>
-    <div class="steps"><span id="st1">① Pool draw</span><span id="st2">② Day 3 grounds</span><span id="st3">③ Pools &amp; publish</span></div></div>
+    <span class="demotag">REHEARSAL</span><div class="steps"><span id="st1">① Pool draw</span><span id="st2">② Day 3 grounds</span><span id="st3">③ Pools &amp; publish</span></div></div>
 
   <section class="view" id="vDraw">
     <div class="wcol"><div class="wbox"><div class="pin"></div><canvas id="wheel" width="1200" height="1200"></canvas><button class="hub" id="spin">SPIN<small>Space</small></button></div>
@@ -155,15 +158,15 @@ html,body{height:100%;background:#0c0306;overflow:hidden;font-family:Poppins,sys
       <span class="pub" id="pubWrap"><button class="big" id="pub">🚀 Publish to fixture</button></span></div></section>
 
   <div id="rev"><canvas id="conf" width="1600" height="900"></canvas><div class="card" id="rcard"></div></div>
-  <div class="ft"><span>Pool A plays <b>Thu 11 · Sat 13 · Sun 14 Feb</b></span><span>Pool B plays <b>Fri 12 · Sat 13 · Sun 14 Feb</b></span><span class="ml">ടീം സമം, കളി കേമം.</span></div>
+  <div class="ft"><span>Pool A plays <b>Thu 11 · Sat 13 · Sun 14 Feb</b></span><span>Pool B plays <b>Fri 12 · Sat 13 · Sun 14 Feb</b></span><span class="ml">ടീം സമം, കളി കേമം.</span><button id="fsb">⛶ Full screen</button></div>
 </div>
 <div id="login"><div class="box"><h3>Committee login</h3><p id="lgMsg">Needed to publish the pools to the fixture.</p>
   <input id="lgName" placeholder="Your name"><input id="lgMob" placeholder="Mobile (10 digits)" inputmode="numeric"><input id="lgCode" placeholder="Committee access code" style="display:none">
   <button class="big" id="lgGo">Login</button></div></div>
 <div id="toast"></div>
-<script src="config.js?v=15"></script>
-<script src="engine.js?v=15"></script>
+<script src="config.js?v=17"></script>
+<script src="engine.js?v=17"></script>
 <script src="draw-data.js?v=1"></script>
-<script src="draw.js?v=3"></script>
+<script src="draw.js?v=4"></script>
 </body>
 </html>

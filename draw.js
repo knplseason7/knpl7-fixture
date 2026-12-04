@@ -7,7 +7,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const RND = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
-  const LSK = 'knpl7_pooldraw_v1', SSK = 'knpl7_draw_sess';
+  const DEMO = /[?&]demo=1\b/.test(location.search);   // rehearsal: never reads or writes the fixture backend
+  const LSK = DEMO ? 'knpl7_pooldraw_demo' : 'knpl7_pooldraw_v1', SSK = 'knpl7_draw_sess';
   const DAYS = { A: [['THU', '11 FEB'], ['SAT', '13 FEB'], ['SUN', '14 FEB']], B: [['FRI', '12 FEB'], ['SAT', '13 FEB'], ['SUN', '14 FEB']] };
   const GROUNDS = ['FISAT', 'Boundary Grounds'];
   const PHOTO = id => '/knpl7/spa/p/' + id + '.jpg';
@@ -157,8 +158,10 @@
     if (view === 'draw') { $('pools').innerHTML = poolsHTML(fresh); fresh = null; }
     if (view === 'final') {
       $('fpools').innerHTML = poolsHTML();
-      $('pubWrap').innerHTML = published ? '<span class="done">✔ Published · the fixture simulator now uses these pools</span>' : '<button class="big" id="pub">🚀 Publish to fixture</button>';
+      $('pubWrap').innerHTML = DEMO ? '<span class="done" style="background:#5a3a10">Rehearsal · nothing is published</span> <button class="big" id="again">⟲ Run the draw again</button>'
+        : published ? '<span class="done">✔ Published · the fixture simulator now uses these pools</span>' : '<button class="big" id="pub">🚀 Publish to fixture</button>';
       const p = $('pub'); if (p) p.onclick = publish;
+      const ag = $('again'); if (ag) ag.onclick = () => { D.groups = { A: [], B: [] }; D.draw = { groupsDone: false, log: [] }; D.lot.d3 = null; saveLocal(); view = 'draw'; drawWheel(); render(); };
       $('backDraw').style.display = published ? 'none' : '';
     }
   }
@@ -186,7 +189,7 @@
     catch (e) { toast(e.message); }
   }
   async function publish() {
-    if (published) return;
+    if (published || DEMO) return;
     if (placed() < 16 || !D.lot.d3) return toast('Finish the draw and the Day 3 lot first');
     if (!CFG.API_URL) return toast('Fixture backend not linked');
     if (!session) { pending = publish; return showLogin(); }
@@ -290,15 +293,20 @@
   $('dlA').onclick = () => download('A'); $('dlB').onclick = () => download('B'); $('dlAB').onclick = () => download('AB');
   $('lgGo').onclick = doLogin; $('lgCode').onkeydown = $('lgMob').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
   $('login').onclick = e => { if (e.target.id === 'login') $('login').classList.remove('on'); };
+  function fs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
+  $('fsb').onclick = fs;
+  document.addEventListener('fullscreenchange', () => { $('fsb').textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; setTimeout(fit, 50); });
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
+    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return fs(); }
     if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (closeReveal()) return; if (view === 'draw') spin(); else if (view === 'lot' && !shuffled && !D.lot.d3) shuffle(); }
   });
 
   (async function init() {
-    fit(); try { session = JSON.parse(sessionStorage.getItem(SSK)); } catch (e) {}
+    fit(); if (DEMO) { document.body.classList.add('demo'); }
+    try { session = JSON.parse(sessionStorage.getItem(SSK)); } catch (e) {}
     loadLocal();
-    if (CFG.API_URL) {
+    if (CFG.API_URL && !DEMO) {
       try { AUTH = await api('authInfo'); } catch (e) {}
       try { const j = await api('getPublic'); S = j.state; } catch (e) { console.warn(e); }
     }
