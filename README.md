@@ -34,7 +34,7 @@ Ladder pairings are untouched. Hybrid ground method (30 Nov 2026): top half of t
 The 30 minute buffer is added only when a team actually travels (the next round is generated after results, so travel is known then). The Grand Final is always at the first ground (FISAT); the 45 minute break after the semi-finals covers any finalist travelling.
 
 ## Group draw and Day 3 (4 Dec 2026)
-* Balanced draw: teams are ranked into 4 pots by strength (70% drafted core = owner + 2 drafted players' Skill Rating; 30% past KNPL-4/5/6 win % incl. knockouts, new franchises = 50%). Each group gets 2 teams from every pot and the group averages may differ by at most 1 index point (E.BAL_TOL). Each wheel spin picks a team; its group and number (1–8) are then random within those rules.
+* Balanced draw: teams are ranked into 4 pots by strength (70% drafted core = owner + 2 drafted players' Skill Rating; 30% past KNPL-4/5/6 win % incl. knockouts, new franchises = 50%). Each group gets 2 teams from every pot and the group averages may differ by at most 1 index point (E.BAL_TOL). Internal only: pots, strength and balance are never shown on any page. Each wheel spin picks a team; its group and number (1–8) are then random within those rules.
 * Day 3: each group plays all its matches on one ground; the Day 3 ground lot (Draw tab) decides which group gets FISAT. Round 4 order 3v4, 1v2, 5v6, 7v8; Round 5 order 1v2, 3v4, 5v6 (starts with 3v4 if a team from the last Round 4 match would otherwise play back-to-back); each group's Round 5 7v8 opens Day 4 on the same ground.
 
 ## Phases and multi-user use
