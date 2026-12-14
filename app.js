@@ -352,13 +352,15 @@ let PS=null,psDay=1;
 const PSKEY='knpl7_psim_v4';
 const frozenSig=()=>S.frozen?JSON.stringify([S.groups,S.lot.d3||'']):'free';
 function psLot(st){['A','B'].forEach(g=>{const fx=KE.fixedLot(st,g);if(fx){st.lot[g]=fx;return;}if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});if(st.draw.groupsDone&&!st.lot.d3)KE.drawD3(st,RND);return st;}
+/* Round 1 is already fixed by the lot, so its fixture is ready from the start (no "Generate Round 1 fixture" step). */
+function psAuto1(st){['A-R1','B-R1'].forEach(id=>{try{if(st.draw.groupsDone&&st.lot&&st.lot[id[0]]&&!st.stages[id])KE.generate(st,id);}catch(e){console.warn('R1',e);}});return st;}
 function psNew(){
   const st=KE.newState();st.teams=S.teams;st.settings=JSON.parse(JSON.stringify(S.settings));st.sigf=frozenSig();
-  if(S.frozen){st.groups={A:S.groups.A.slice(),B:S.groups.B.slice()};st.draw.groupsDone=true;st.lot.d3=S.lot.d3||null;psLot(st);}
+  if(S.frozen){st.groups={A:S.groups.A.slice(),B:S.groups.B.slice()};st.draw.groupsDone=true;st.lot.d3=S.lot.d3||null;psLot(st);psAuto1(st);}
   return st;
 }
 function psLoad(){
-  try{const raw=JSON.parse(localStorage.getItem(PSKEY));if(raw&&raw.sigf===frozenSig()){raw.teams=S.teams;PS=raw;return;}}catch(e){}
+  try{const raw=JSON.parse(localStorage.getItem(PSKEY));if(raw&&raw.sigf===frozenSig()){raw.teams=S.teams;PS=psAuto1(raw);return;}}catch(e){}
   PS=psNew();
 }
 function psSave(){try{localStorage.setItem(PSKEY,JSON.stringify(Object.assign({},PS,{teams:[]})));}catch(e){}}
@@ -390,7 +392,7 @@ function psNextStep(st){
   for(const sd of PSTEPS){
     if(stDone(st,sd))continue;
     if(!stGen(st,sd)){const ok=sd.stages.every(s=>st.stages[s]||KE.canGenerate(st,s).ok);if(ok)return {kind:'gen',act:'psgen',s:sd.id,sd,label:'⚡ Generate '+sd.name+' fixture'};return null;}
-    return {kind:'play',act:'psres',s:sd.id,sd,label:'▶ Play '+sd.name+' (auto results)'};
+    return {kind:'play',act:'psres',s:sd.id,sd,label:'✅ Generate '+sd.name+' results'};
   }
   return null;
 }
@@ -651,7 +653,7 @@ function crow(st,r){
 }
 function roundView(st,nx){
   const sd=curStep(st,nx),rows=KE.grid(st).filter(r=>sd.stages.includes(r.stage)),gen=stGen(st,sd),done=gen&&stDone(st,sd);
-  let h=`<div class="rnd"><div class="rnd-h"><h2>${esc(sd.name)}${sd.id==='R1'?' <span class="rsm">⭐ RSM Match</span>':''}</h2><span class="chip ${!gen?'lock':done?'done':'ready'}">${!gen?'🔒 '+x('Waiting for the draw','ഉണ്ടാക്കിയിട്ടില്ല'):done?'✓ '+x('Results in','ഫലം വന്നു'):'● '+x('Live: tap Play','ലൈവ്: Play അമർത്തൂ')}</span></div>`;
+  let h=`<div class="rnd"><div class="rnd-h"><h2>${esc(sd.name)}${sd.id==='R1'?' <span class="rsm">⭐ RSM Match</span>':''}</h2><span class="chip ${!gen?'lock':done?'done':'ready'}">${!gen?'🔒 '+x('Waiting for the draw','ഉണ്ടാക്കിയിട്ടില്ല'):done?'✓ '+x('Results in','ഫലം വന്നു'):'● '+x('Pick winners or Generate','വിജയിയെ തൊടൂ / Generate')}</span></div>`;
   if(done&&st.ladder&&st.ladder.name===sd.name)h+=`<button class="lbanner" data-act="pstab" data-t="lad">📊 ${x('See how the ladder changed','ലാഡർ എങ്ങനെ മാറി')} ›</button>`;
   const gOf=r=>r.group||(r.day===3?(r.match&&r.match.group)||r.grp:'')||'';
   if(KE.D3SPLIT)rows.sort((p,q)=>p.day-q.day||(p.day===3?gOf(p).localeCompare(gOf(q)):0)||p.no-q.no);
@@ -669,13 +671,13 @@ function psView(){
   if(!st.draw.groupsDone)h+=`<div class="card top"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">${x('Practice mode','പ്രാക്ടീസ് മോഡ്')} <span class="chip ready">Not real</span></h2></div>
   <p class="muted small" style="margin:6px 0 10px">${x('Play the whole tournament in a few taps. Nothing here is real and nobody else can see it.','ഏതാനും ടാപ്പുകൾ കൊണ്ട് ടൂർണമെന്റ് മുഴുവൻ കളിച്ചു നോക്കൂ. ഇതൊന്നും യഥാർത്ഥമല്ല, മറ്റാരും ഇത് കാണില്ല.')}</p>
   ${sel}<p class="small muted" style="margin-top:6px">${x('Pick your team and it wins every match and lifts the trophy!','നിങ്ങളുടെ ടീമിനെ തിരഞ്ഞെടുത്താൽ അത് എല്ലാ കളിയും ജയിച്ച് കപ്പ് നേടും!')}</p></div>`;
-  else h+=`<div class="row topbar" style="flex-wrap:nowrap;margin-bottom:10px">${sel}<button class="btn ghost sm" data-act="pspdf">⬇ PDF</button><button class="btn ghost sm" data-act="psreset">↺ Reset</button></div>`;
+  else h+=`<div class="row topbar" style="flex-wrap:nowrap;margin-bottom:10px">${sel}<button class="btn ghost sm" data-act="psguide">📖 ${x('Guide','ഗൈഡ്')}</button><button class="btn ghost sm" data-act="pspdf">⬇ PDF</button><button class="btn ghost sm" data-act="psreset">↺ Reset</button></div>`;
   if(!st.draw.groupsDone){return h+psWheelCard()+'</div>';}
   if(S.frozen)h+=finalPoolsCard(st);
   h+=`<div class="prog">${psSteps(st).map((s,i,arr)=>{const cur=!s.done&&(i===0||arr[i-1].done);return `<span class="${s.done?'done':cur?'cur':''}">${s.done?'✓ ':''}${esc(s.label)}</span>`;}).join('')}</div>`;
   if(fin){const w=fin.result.winner;h+=`<div class="champ">🏆 ${x(`${KE.tname(st,w)} are the CHAMPIONS!`,`${KE.tname(st,w)} ചാമ്പ്യന്മാർ!`)}${w===st.my?'<div class="small">⭐ '+x('Your team won it all!','നിങ്ങളുടെ ടീം കപ്പ് നേടി!')+'</div>':''}</div>`;}
   h+=psMyStrip(st);
-  if(nx){const hp=STAGE_HELP[nx.sd.stages[0]];h+=`<div class="card coach"><h2>${nx.kind==='gen'?'Next: '+esc(nx.sd.name):esc(nx.sd.name)+': fixture ready'}</h2><p>${nx.kind==='gen'?x(...hp):x('Fixture is ready. Tap Play for automatic results, or tap 🏆 on each match to pick the winner yourself (manual). Then watch how the ladder changes.','ഫിക്സ്ചർ തയ്യാർ. Play അമർത്തിയാൽ ഫലങ്ങൾ ഓട്ടോമാറ്റിക്കായി വരും. എന്നിട്ട് ലാഡർ എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.')}</p></div>`;}
+  if(nx){const hp=STAGE_HELP[nx.sd.stages[0]];h+=`<div class="card coach"><h2>${nx.kind==='gen'?'Next: '+esc(nx.sd.name):esc(nx.sd.name)+': '+x('choose the winners','വിജയികളെ തിരഞ്ഞെടുക്കൂ')}</h2><p>${nx.kind==='gen'?x(...hp):(nx.sd.id==='R1'?x('Round 1 matches were fixed by the lot. Tap 🏆 on a team to pick the winner of each match, or press “Generate results” at the bottom to fill them all. Then watch how the ladder changes.','റൗണ്ട് 1 മത്സരങ്ങൾ നറുക്കെടുപ്പിൽ നേരത്തെ തീരുമാനിച്ചതാണ്. ഓരോ മത്സരത്തിലും വിജയിയെ 🏆 തൊട്ട് തിരഞ്ഞെടുക്കൂ, അല്ലെങ്കിൽ എല്ലാം ഒരുമിച്ച് നിറയ്ക്കാൻ താഴെ “Generate results” അമർത്തൂ. എന്നിട്ട് ലാഡർ എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.'):x('The fixture is ready. Tap 🏆 on a team to pick the winner of each match, or press “Generate results” at the bottom to fill them all. Then watch how the ladder changes.','ഫിക്സ്ചർ തയ്യാർ. ഓരോ മത്സരത്തിലും വിജയിയെ 🏆 തൊട്ട് തിരഞ്ഞെടുക്കൂ, അല്ലെങ്കിൽ എല്ലാം ഒരുമിച്ച് നിറയ്ക്കാൻ താഴെ “Generate results” അമർത്തൂ. എന്നിട്ട് ലാഡർ എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.'))}</p><button class="btn ghost sm" data-act="psguide">📖 ${x('How it works (1 page)','എങ്ങനെ പ്രവർത്തിക്കുന്നു (1 പേജ്)')}</button></div>`;}
   const tab=st.tab||'fx',day=st.day||psLiveDay(st);
   h+=`<div class="tabs2">${(MOB()?[['fx','Round'],['lad','Ladder'],['res','Results'],['all','Fixture']]:[['fx','Fixture'],['res','Results'],['lad','Ladder']]).concat(st.my?[['me',MOB()?'⭐ Me':'My team']]:[]).map(t=>`<button class="t2${tab===t[0]?' on':''}" data-act="pstab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
   if(tab==='fx'&&MOB())h+=(st.matches.some(m=>pairTag(st,m))?`<div class="small muted ptleg"><span class="rpb swap">🔄 PARTNER CHANGED</span> <span class="rpb rem">🔁 REMATCH</span> ${x('= the normal pair had already met.','= സാധാരണ ജോഡി നേരത്തെ കളിച്ചതാണ്.')}</div>`:'')+roundView(st,nx);
@@ -809,6 +811,7 @@ document.addEventListener('click',async e=>{
   case 'psclr':{const no=+el.dataset.n,m=PS.matches.find(q=>q.no===no);if(!m)break;KE.clearResult(PS,no);const sd=PSTEPS.find(q=>q.stages.includes(m.stage));if(PS.hist)delete PS.hist[sd.id];if(PS.ladder&&PS.ladder.name===sd.name)PS.ladder=null;PS.news=null;psSave();render();break;}
   case 'emtab':{emb.tab=el.dataset.t;if(emb.tab==='prac')embPractice();render();break;}
   case 'psday':PS.day=+el.dataset.d;psSave();render();break;
+  case 'psguide':modal(`<h2>📖 ${x('How the KNPL-7 fixture works','KNPL-7 ഫിക്സ്ചർ എങ്ങനെ പ്രവർത്തിക്കുന്നു')}</h2><div style="max-height:70vh;overflow:auto;border-radius:10px"><img src="assets/KNPL-7_Fixture_Format_Poster.jpg" alt="KNPL-7 fixture format" style="width:100%;display:block"></div><div class="row" style="margin-top:10px"><a class="btn gold" href="assets/KNPL-7_Fixture_Format_Poster.png" download="KNPL-7_Fixture_Format_Poster.png" style="text-decoration:none">⬇ ${x('Download poster','പോസ്റ്റർ ഡൗൺലോഡ്')}</a><button class="btn ghost" data-act="mclose">${x('Close','അടയ്ക്കൂ')}</button></div>`);break;
   case 'pspdf':psPdf();break;
   case 'pslg':{if(route()==='embed'&&emb.tab==='table')emb.lg=el.dataset.g;else{PS.lg=el.dataset.g;psSave();}render();break;}
   case 'pstab':PS.tab=el.dataset.t;psSave();render();if(MOB())window.scrollTo(0,0);break;
