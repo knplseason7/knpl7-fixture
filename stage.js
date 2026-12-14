@@ -46,7 +46,7 @@
   /* ---------- state ---------- */
   const sig = () => BASE.frozen ? JSON.stringify([BASE.groups, BASE.lot && BASE.lot.d3 || '']) : 'free';
   function lot(st) {
-    ['A', 'B'].forEach(g => { if (st.groups[g].length === 8 && !st.lot[g]) { const x = shuffle(st.groups[g]); st.lot[g] = [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]]; } });
+    ['A', 'B'].forEach(g => { const fx = KE.fixedLot(st, g); if (fx) { st.lot[g] = fx; return; } if (st.groups[g].length === 8 && !st.lot[g]) { const x = shuffle(st.groups[g]); st.lot[g] = [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]]; } });
     if (st.draw.groupsDone && !st.lot.d3) KE.drawD3(st, RND); return st;
   }
   function fresh0() {

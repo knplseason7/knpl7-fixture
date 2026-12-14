@@ -77,6 +77,14 @@
     if (st.groups.A.length + st.groups.B.length === 16) { st.groups.A = st.draw.pos.A.slice(); st.groups.B = st.draw.pos.B.slice(); st.draw.groupsDone = true; }
     return { group: g, no: slot + 1 };
   };
+  /* Round 1 (RSM) pairs as published in the released KNPL-7 fixture (14 Dec 2026). Used whenever a group holds exactly these teams. */
+  E.R1_FIXED = { A: [['JOJ', 'VAV'], ['KOP', 'MMV'], ['KOK', 'AYW'], ['SON', 'GOK']], B: [['VOV', 'GAG'], ['KAA', 'KOD'], ['PAP', 'KUY'], ['MIM', 'DOC']] };
+  E.fixedLot = function (st, g) {
+    const f = E.R1_FIXED[g], ids = (st.groups[g] || []).filter(Boolean);
+    if (!f || ids.length !== 8) return null;
+    const set = new Set(f.flat());
+    return ids.every(i => set.has(i)) ? f.map(p => p.slice()) : null;
+  };
   /* whole draw at once (practice "finish quickly", simulations) */
   E.balancedDraw = function (st, rand) {
     rand = rand || Math.random;

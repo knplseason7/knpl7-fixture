@@ -91,8 +91,9 @@ function drawView(){
   } else {
     html+=`<div class="card"><h2>Groups ✔ ${S.frozen?'':'<button class="btn ghost sm" data-act="resetdraw">Redo draw</button>'}</h2><div class="picks"><div><h3>Group A · 11, 13, 14 Feb</h3><ol>${slots(a,8)}</ol></div><div><h3>Group B · 12, 13, 14 Feb</h3><ol>${slots(b,8)}</ol></div></div></div>`;
     ['A','B'].forEach(g=>{
+      const fx=KE.fixedLot(S,g);if(fx&&JSON.stringify(S.lot[g])!==JSON.stringify(fx)&&!S.stages[g+'-R1'])S.lot[g]=fx;
       const lot=S.lot[g];
-      if(lot){html+=`<div class="card"><h2>Group ${g} · Round 1 lot ✔</h2>${lot.map((p,i)=>`<div class="mc-teams">${crest(p[0])}<b>${esc(KE.tname(S,p[0]))}</b><span class="vs">VS</span>${crest(p[1])}<b>${esc(KE.tname(S,p[1]))}</b></div>`).join('')}${S.stages[g+'-R1']?'':`<button class="btn ghost sm" data-act="redolot" data-g="${g}">Redo lot</button>`}</div>`;}
+      if(lot){html+=`<div class="card"><h2>Group ${g} · Round 1 ${fx?'(RSM) fixture':'lot'} ✔</h2>${lot.map((p,i)=>`<div class="mc-teams">${crest(p[0])}<b>${esc(KE.tname(S,p[0]))}</b><span class="vs">VS</span>${crest(p[1])}<b>${esc(KE.tname(S,p[1]))}</b></div>`).join('')}${fx?'<p class="muted small">🔒 Frozen as per the released KNPL-7 fixture</p>':S.stages[g+'-R1']?'':`<button class="btn ghost sm" data-act="redolot" data-g="${g}">Redo lot</button>`}</div>`;}
       else {
         if(wheel.target===g){wheel.items=wheel.queue;}
         html+=`<div class="card"><h2>2 · Round 1 lot · Group ${g}</h2><p class="muted small">Spin repeatedly: teams are paired in the order drawn (1st with 2nd, 3rd with 4th, and so on).</p>
@@ -350,7 +351,7 @@ function simNextStage(){const st=SIM;for(const sd of KE.STAGES){if(!st.stages[sd
 let PS=null,psDay=1;
 const PSKEY='knpl7_psim_v4';
 const frozenSig=()=>S.frozen?JSON.stringify([S.groups,S.lot.d3||'']):'free';
-function psLot(st){['A','B'].forEach(g=>{if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});if(st.draw.groupsDone&&!st.lot.d3)KE.drawD3(st,RND);return st;}
+function psLot(st){['A','B'].forEach(g=>{const fx=KE.fixedLot(st,g);if(fx){st.lot[g]=fx;return;}if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});if(st.draw.groupsDone&&!st.lot.d3)KE.drawD3(st,RND);return st;}
 function psNew(){
   const st=KE.newState();st.teams=S.teams;st.settings=JSON.parse(JSON.stringify(S.settings));st.sigf=frozenSig();
   if(S.frozen){st.groups={A:S.groups.A.slice(),B:S.groups.B.slice()};st.draw.groupsDone=true;st.lot.d3=S.lot.d3||null;psLot(st);}
