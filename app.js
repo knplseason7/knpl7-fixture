@@ -291,7 +291,7 @@ let tp={team:null,tab:'m'};
 const inSim=()=>route()==='sim'||route()==='embed'||(route()==='team'&&tp.team&&tp.tab==='sim');
 function teamView(){
   let h='<div class="pub">';
-  if(!tp.team)h+=`<div class="card"><h2>Franchise owner page</h2><p class="muted small">${x('Choose your team and enter your owner code to see your matches, grounds, timings and results.','നിങ്ങളുടെ ടീം തിരഞ്ഞെടുത്ത് ഉടമയുടെ കോഡ് നൽകിയാൽ മത്സരങ്ങൾ, ഗ്രൗണ്ട്, സമയം, ഫലങ്ങൾ എന്നിവ കാണാം.')}</p><div class="field"><label>Team</label><select id="tt"><option value="">Select…</option>${S.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div><div class="field"><label>Owner code</label><input id="tc2" type="password"></div><button class="btn gold" data-act="teamgo">View</button></div>`;
+  if(!tp.team)h+=`<div class="card"><h2>Franchise owner page</h2><p class="muted small">${x('Enter your Team Draft code (the same code you use for the Team Draft page and Team Desk) to see your matches, grounds, timings and results.','Team Draft പേജിനും Team Desk-നും ഉപയോഗിക്കുന്ന അതേ Team Draft code നൽകിയാൽ നിങ്ങളുടെ മത്സരങ്ങൾ, ഗ്രൗണ്ട്, സമയം, ഫലങ്ങൾ എന്നിവ കാണാം.')}</p><div class="field"><label>Team Draft code</label><input id="tc2" type="password" autocomplete="off" inputmode="text"></div><button class="btn gold" data-act="teamgo">View</button></div>`;
   else{
     const id=tp.team,ms=S.matches.filter(m=>m.a===id||m.b===id).sort((a,b)=>a.day-b.day||a.start-b.start),g=S.groups.A.includes(id)?'A':'B';
     const row=S.draw.groupsDone?KE.standings(S,g).find(r=>r.id===id):null;
@@ -839,7 +839,14 @@ document.addEventListener('click',async e=>{
   case 'ytdl':{const m=S.matches.find(x=>x.no===yt.match);dlCanvas($('#tc'),`KNPL7_Match_${m.no}.png`);const rec={t:Date.now(),name:yt.name,mobile:yt.mobile,match:`Match ${m.no} ${KE.tname(S,m.a)} v ${KE.tname(S,m.b)}`};
     S.downloads.push(rec);try{localStorage.setItem(LS,JSON.stringify(S));}catch(_){}if(CFG.API_URL)api('logDownload',{rec}).catch(()=>{});break;}
   /* team */
-  case 'teamgo':{const id=$('#tt').value,code=$('#tc2').value.trim();if(CFG.API_URL){const j=await api('teamLogin',{team:id,code});tp.team=id;tp.data=j;}else{const t=KE.team(S,id);if(!t||!t.code||t.code!==code)return toast('Team or code incorrect',1);tp.team=id;tp.data=null;}render();break;}
+  case 'teamgo':{const code=$('#tc2').value.trim();if(!code)return toast('Enter your Team Draft code',1);
+    /* the code is checked by the Team Draft backend (same code as Team Draft / Team Desk); it tells us which franchise it is */
+    const nn=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    let r;try{const resp=await fetch('https://script.google.com/macros/s/AKfycbxX7MQ9VkfZo7USkdxQzldaOVKIkE8hFiwe-xZsJl_ynAKcGBu8wRX6OmwMBTb22ARg/exec',{method:'POST',body:JSON.stringify({fn:'teamDeskLogin',args:[code]}),redirect:'follow'});r=await resp.json();}catch(e){return toast('Could not reach the server. Check your internet and try again.',1);}
+    if(!r||!r.ok||!r.result||!r.result.team)return toast('Team Draft code not correct',1);
+    const t=S.teams.find(t=>nn(t.name)===nn(r.result.team));
+    if(!t)return toast('Your team was not found in the fixture',1);
+    tp.team=t.id;tp.data=null;render();break;}
   case 'teamout':tp.team=null;tp.tab='m';render();break;
   case 'tptab':{tp.tab=el.dataset.t;if(tp.tab==='sim'){if(!PS||PS.sigf!==frozenSig())psLoad();PS.my=tp.team;psSave();}render();break;}
   }}catch(err){toast(err.message||String(err),1);}
