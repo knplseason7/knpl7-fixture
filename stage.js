@@ -235,7 +235,7 @@
   $('rp').addEventListener('click', e => { const b = e.target.closest('.tm[data-no]'); if (b) pick(+b.dataset.no, b.dataset.w); });
   function fs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
   $('fs').onclick = fs;
-  document.addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; setTimeout(fit, 50); });
+  document.addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? '✕' : '⛶'; $('fs').title = document.fullscreenElement ? 'Exit full screen (F)' : 'Full screen (F)'; setTimeout(fit, 50); });
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fs(); }

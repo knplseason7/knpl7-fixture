@@ -116,7 +116,7 @@ button{font-family:inherit;cursor:pointer}
 #go:hover{filter:brightness(1.06)}#go:disabled{background:#4a3a2a;color:#a8977b;box-shadow:none;cursor:default}
 .or{position:absolute;left:calc(50% + 300px);font-size:14px;color:#e8d7b8;max-width:250px;line-height:1.3}
 .or b{color:var(--gold)}
-#fs{margin-left:auto;padding:11px 16px;border-radius:12px;border:1px solid var(--gold);background:rgba(242,181,68,.12);color:var(--gold);font-weight:700;font-size:15px}
+#fs{margin-left:auto;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--gold);background:rgba(242,181,68,.12);color:var(--gold);font-weight:700;font-size:15px}
 #toast{position:fixed;left:50%;top:45%;transform:translateX(-50%) translateY(20px);background:#1f0a10;color:#fff;border:1px solid var(--gold);padding:12px 22px;border-radius:12px;font-size:17px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:9}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -133,7 +133,7 @@ button{font-family:inherit;cursor:pointer}
     <button class="sec" id="restart">⟲ Start again</button>
     <button id="go">…</button>
     <div class="or" id="or"></div>
-    <button id="fs" title="Full screen (F)">⛶ Full screen</button>
+    <button id="fs" title="Full screen (F)" aria-label="Full screen">⛶</button>
   </div>
 </div>
 <div id="toast"></div>
