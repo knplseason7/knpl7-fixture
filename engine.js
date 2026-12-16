@@ -221,7 +221,10 @@
   E.STAGE_NAME = { 'A-R1': 'Round 1', 'A-R2': 'Round 2', 'A-R3': 'Round 3', 'B-R1': 'Round 1', 'B-R2': 'Round 2', 'B-R3': 'Round 3', R4: 'Round 4', R5: 'Round 5', QF: 'Quarter-final', SF: 'Semi-final', F: 'FINAL' };
   const dayBase = st => { const b = {}; let t = 0; for (let d = 1; d <= 4; d++) { b[d] = t; t += st.settings.caps[d][0] + st.settings.caps[d][1]; } return b; };
   /* Day 4: the semifinals start sfExtraMins later, because one semifinalist (SF2) must change ground right after a quarterfinal */
+  /* Final Round 1 (released fixture): the 2nd slot of Day 1 and Day 2 starts 85 min after the first (7:30 AM then 8:55 AM) */
+  E.R1_SLOT2_MINS = 85;
   E.slotStart = (st, day, slot) => { const x = day === 4 ? (st.settings.sfExtraMins || 0) : 0;
+    if ((day === 1 || day === 2) && slot === 1) return E.R1_SLOT2_MINS;
     return (day === 4 && slot === 4) ? 3 * E.slotMins(st, 4) + x + E.dur(st, 4) + st.settings.finalBreakMins : slot * E.slotMins(st, day) + (day === 4 && slot === 3 ? x : 0); };
   E.matchNo = (st, d, s, g) => dayBase(st)[d] + s * 2 + g + 1;
   /* Day 3 (both groups play): which group owns each slot. 'S' = grounds start with different groups (FISAT: A,B,A,B,A,B,A; Boundary: B,A,B,A,B,A,B),
@@ -410,6 +413,8 @@
     const hy = E.MODE === 'hybrid', half = (arr, per) => { if (hy) arr.forEach((p, i) => { p.needGround = (i % per) < per / 2 ? 0 : 1; }); return arr; };
     if (['A-R1', 'B-R1'].includes(id)) {
       const g = sd.group, pairs = half(st.lot[g].map(p => mk(p[0], p[1], g, 'league', 'Round 1 · RSM match', 1, id)), 4);
+      /* FINAL Round 1 (released fixture, frozen): pairs 1-2 -> FISAT 7:30 and 8:55, pairs 3-4 -> Boundary Grounds 7:30 and 8:55 */
+      if (E.fixedLot(st, g)) pairs.forEach((p, i) => { p.onlyDay = sd.day; p.onlySlot = i % 2; p.needGround = i < 2 ? 0 : 1; });
       created = E.scheduleBatch(st, id, pairs); notes.push('Round 1 pairs are from the lot draw');
     } else if (/^[AB]-R[23]$/.test(id)) {
       const g = sd.group, r = E.pairGroup(st, g); notes = r.notes;

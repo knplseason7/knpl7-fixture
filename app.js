@@ -350,7 +350,7 @@ function simNextStage(){const st=SIM;for(const sd of KE.STAGES){if(!st.stages[sd
 /* ---------- PRACTICE SIMULATION (public, runs entirely in the visitor's browser: any number of people at once, nothing shared or saved on the server) ---------- */
 let PS=null,psDay=1;
 const PSKEY='knpl7_psim_v4';
-const frozenSig=()=>S.frozen?JSON.stringify([S.groups,S.lot.d3||'']):'free';
+const frozenSig=()=>S.frozen?JSON.stringify([S.groups,S.lot.d3||'','r1v2']):'free';   /* 'r1v2' = final Round 1 layout; rebuilds older saved practice games */
 function psLot(st){['A','B'].forEach(g=>{const fx=KE.fixedLot(st,g);if(fx){st.lot[g]=fx;return;}if(st.groups[g].length===8&&!st.lot[g]){const x=shuffle(st.groups[g]);st.lot[g]=[[x[0],x[1]],[x[2],x[3]],[x[4],x[5]],[x[6],x[7]]];}});if(st.draw.groupsDone&&!st.lot.d3)KE.drawD3(st,RND);return st;}
 /* Round 1 is already fixed by the lot, so its fixture is ready from the start (no "Generate Round 1 fixture" step). */
 function psAuto1(st){['A-R1','B-R1'].forEach(id=>{try{if(st.draw.groupsDone&&st.lot&&st.lot[id[0]]&&!st.stages[id])KE.generate(st,id);}catch(e){console.warn('R1',e);}});return st;}
