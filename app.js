@@ -6,6 +6,12 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 let LANG=(function(){try{return localStorage.getItem('knpl7_lang')||'en';}catch(e){return 'en';}})();
 const x=(en,ml)=>esc(LANG==='ml'&&ml?ml:en);
 let S=null,view='draw',day=1,session=null,busy=false,AUTH={codeRequired:false};
+// The CricHeroes tournament link is set once in the KNPL Admin Desk (Launch Control) and used here too.
+let LAUNCH_URL='';
+fetch('https://knpl7-finance-api.sobhapremierleague2020.workers.dev/auction/launch?t='+Math.floor(Date.now()/20000)).then(r=>r.json()).then(j=>{
+  const u=j&&j.ok&&j.cfg&&j.cfg.tournament&&j.cfg.tournament.url;if(!u)return;LAUNCH_URL=u;
+  if(S&&S.settings&&S.settings.chUrl!==u){S.settings.chUrl=u;try{render();}catch(e){}}
+}).catch(()=>{});
 const demoCode=()=>{try{return localStorage.getItem('knpl7_democode')||CFG.DEMO_COMMITTEE_CODE||'';}catch(e){return CFG.DEMO_COMMITTEE_CODE||'';}};
 const LS='knpl7_state',LSS='knpl7_session';
 const route=()=>{const h=location.hash;return h===''||h==='#'||h==='#/'?'sim':h.startsWith('#/embed')?'embed':h.startsWith('#/yt')?'yt':h.startsWith('#/team')?'team':h.startsWith('#/sim')?'sim':h.startsWith('#/learn')?'learn':h.startsWith('#/admin')?'admin':'home';};
@@ -21,6 +27,7 @@ async function load(){
   if(CFG.API_URL){ try{ const j=await api(route()==='admin'&&session?'getState':'getPublic'); st=j.state; if(st)st.ver=j.version; }catch(e){ console.warn(e); } }
   if(!st){ try{ st=JSON.parse(localStorage.getItem(LS)); }catch(e){} }
   S=st||KE.newState();
+  if(LAUNCH_URL&&S.settings)S.settings.chUrl=LAUNCH_URL;
   const REN={'Kalinga Adhipans':'Kalinga United','Devils Of Chitrakoot':'Devils Of Chithrakoot'};S.teams.forEach(t=>{if(REN[t.name])t.name=REN[t.name];});
 }
 let saveT=null;
@@ -230,7 +237,7 @@ function filesView(){
 }
 /* ---------- SETTINGS ---------- */
 function setView(){const s=S.settings;
-  return `<div class="card"><h2>Tournament settings</h2><div class="grid2"><div class="field"><label>CricHeroes tournament link</label><input id="s_ch" value="${esc(s.chUrl)}" placeholder="https://cricheroes.com/tournament/…"></div><div class="field"><label>Overs per match</label><input id="s_ov" value="${s.overs}"></div>
+  return `<div class="card"><h2>Tournament settings</h2><div class="grid2"><div class="field"><label>CricHeroes tournament link</label>${LAUNCH_URL?`<input id="s_ch" value="${esc(LAUNCH_URL)}" readonly style="opacity:.8"><div class="small muted" style="margin-top:4px">Set once in the KNPL Admin Desk → Launch Control. Change it there.</div>`:`<input id="s_ch" value="${esc(s.chUrl)}" placeholder="https://cricheroes.com/tournament/…">`}</div><div class="field"><label>Overs per match</label><input id="s_ov" value="${s.overs}"></div>
   <div class="field"><label>First match start</label><input id="s_st" value="${s.startTime}"></div><div class="field"><label>Latest finish (no floodlights)</label><input id="s_ll" value="${s.lastLight}"></div>
   <div class="field"><label>Minutes per match: Days 1, 2, 4</label><input id="s_mm" value="${s.matchMinsDay[1]}"></div><div class="field"><label>Minutes per match: Day 3</label><input id="s_m3" value="${s.matchMinsDay[3]}"></div><div class="field"><label>Max ground changes (whole tournament)</label><input id="s_mc" value="${s.maxChanges}"></div><div class="field"><label>Gap between rounds (min)</label><input id="s_gap" value="${s.gapMins}"></div>
   <div class="field"><label>Ground-change buffer (min)</label><input id="s_tr" value="${s.travelMins}"></div><div class="field"><label>Break before Final (min)</label><input id="s_fb" value="${s.finalBreakMins}"></div></div>
