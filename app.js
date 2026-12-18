@@ -501,7 +501,7 @@ function groundStats(st){
   return {days,ev:ev.sort((p,q)=>p.no-q.no)};
 }
 async function psPdf(){
-  if(!window.PDFLib)return toast('PDF tool is still loading, try again in a moment',1);
+  if(!window.PDFLib){toast('Preparing the PDF…');try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='vendor/pdf-lib.min.js';x.onload=ok;x.onerror=no;document.head.appendChild(x);});}catch(e){return toast('Could not load the PDF tool. Check the internet and try again',1);}}   // loaded only when a PDF is asked for
   const st=PS;if(!st.matches.length)return toast('Generate and play a round first',1);
   const {PDFDocument,StandardFonts,rgb}=window.PDFLib,doc=await PDFDocument.create(),F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
   const PW=842,PH=595,M=36,CW=PW-2*M,san=s=>String(s==null?'':s).replace(/[^\x20-\x7E -ÿ]/g,'').replace(/·/g,'-');
